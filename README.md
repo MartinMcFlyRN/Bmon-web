@@ -281,6 +281,12 @@ the agents, to install on each node with all its checks ready.
   **Kernel**, **Inventory** (item name), **Check** (a check prepared in Bmon or
   a service reported by Monit) and **Monit version**. Each field matches part
   of the text, and every filled field must match.
+- **Unmanaged agents**: *Unmanage* on the agent page leaves the checks of
+  that agent to files written by hand on the host. Bmon then hides and refuses
+  everything that prepares or deploys checks (Add check, groups, zip, Deploy),
+  and answers "nothing to install" to its auto-update script, so the files are
+  never replaced; inventory, listening ports and the services Monit reports
+  stay. *Manage from Bmon* goes back (the checks prepared before are kept).
 - **Export CSV** (under the Manage list): the agents listed, with the same
   search and order, as a CSV with agent name, kernel and public IP (public
   IPv4 then IPv6 addresses from the OS information check, or the report

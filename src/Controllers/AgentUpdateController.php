@@ -31,6 +31,10 @@ final class AgentUpdateController
                 header('X-Bmon-Tasks: ' . implode(',', $tasks));
             }
 
+            if (\Bmon\Web\AgentUnmanaged::is($id)) {
+                http_response_code(204);    // unmanaged: checks written by hand, nothing to install
+                return;
+            }
             $release = AgentUpdate::latest($id);
             if ($release === null) {
                 throw new HttpException(404, 'Nothing deployed for this agent yet: Agent → Manage → the agent → Deploy configuration to host.');

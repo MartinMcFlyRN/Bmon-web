@@ -97,6 +97,8 @@ final class App
         $r->post('/agentconf/{id}/link', [AgentConfController::class, 'createLink'], 'admin');
         $r->post('/agentconf/{id}/link/revoke', [AgentConfController::class, 'revokeLink'], 'admin');
         $r->post('/agentconf/{id}/deploy', [AgentConfController::class, 'deploy'], 'admin');
+        $r->post('/agentconf/{id}/unmanage', [AgentConfController::class, 'unmanage'], 'admin');
+        $r->post('/agentconf/{id}/manage', [AgentConfController::class, 'manage'], 'admin');
         $r->get('/agentconf/{id}/update-status', [AgentConfController::class, 'updateStatus'], 'admin');
         $r->post('/agentconf/{id}/ports', [AgentConfController::class, 'scanPorts'], 'admin');
         $r->post('/agentconf/{id}/inventory', [InventoryController::class, 'assign'], 'admin');

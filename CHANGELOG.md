@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.34.0 — 2026-12-02
+
+**Run `bin/bmon-web migrate` after upgrading** (table `agent_unmanaged`).
+
+- **Unmanaged agents**: *Unmanage* on the agent page (Agent → Manage → the agent) stops Bmon from preparing and deploying the checks of that agent; they are written by hand as files in the Monit directory of the host. In this mode the page hides Add check, Add group checks, Download zip, the checks prepared in Bmon, the required-checks warnings and the auto-update / Deploy panel; it keeps inventory, listening ports and the services Monit reports (marked "by hand"). The actions that change or publish checks are refused, the download link is revoked, and the auto-update script finds nothing to install (Bmon-web answers "up to date"), so the hand-written files are never replaced. *Manage from Bmon* goes back: the checks prepared before are kept and shown again, and the next deploy replaces the hand-written files
+- Agent list: *Unmanaged* badge in the Bmon checks column
+- Audit log: `agentconf.unmanage`, `agentconf.manage`
+
 ## 0.33.0 — 2026-11-17
 
 No migrations.

@@ -14,6 +14,7 @@ use Bmon\Web\Audit;
 use Bmon\Web\Auth;
 use Bmon\Web\Db;
 use Bmon\Web\DownloadLinks;
+use Bmon\Web\AgentUnmanaged;
 use Bmon\Web\AgentVars;
 use Bmon\Web\HostDelete;
 use Bmon\Web\OsInfo;
@@ -177,7 +178,7 @@ class AgentConfController
         });
 
         return [
-            'agents' => $agents, 'counts' => $counts, 'updates' => $updates, 'all' => $all,
+            'agents' => $agents, 'counts' => $counts, 'updates' => $updates, 'all' => $all, 'unmanaged' => AgentUnmanaged::all(),
             'q' => $q, 'sort' => $sort, 'dir' => $dir, 'adv' => $adv, 'advFields' => $advFields,
         ];
     }
@@ -186,7 +187,8 @@ class AgentConfController
     {
         $host = $this->hostRow($id);
         $checks = AgentChecks::forHost($id);
-        if ($checks === [] && Auth::isAdmin()) {
+        $unmanaged = AgentUnmanaged::get($id);
+        if ($checks === [] && $unmanaged === null && Auth::isAdmin()) {
             // a new agent gets the required checks at once
             try {
                 $added = AgentRequired::addMissing($host, (string) Auth::user()['username']);
@@ -212,6 +214,9 @@ class AgentConfController
             }
         }
         unset($c);
+        if ($unmanaged !== null) {
+            $managed = [];   // the prepared checks are hidden: every reported service is written by hand
+        }
 
         $enabled = AgentChecks::enabledSet($id);
         $syntax = $enabled ? AgentChecks::syntaxCheck($enabled) : ['ok' => null, 'output' => ''];
@@ -231,12 +236,14 @@ class AgentConfController
             'varsMissing' => \Bmon\Web\AgentVars::missingForHost($host),
             'ports' => \Bmon\Web\AgentPorts::get($id),
             'inventory' => \Bmon\Web\Inventory::forHost($id), 'allItems' => \Bmon\Web\Inventory::all(),
+            'unmanaged' => $unmanaged,
         ]);
     }
 
     /** GET /agentconf/{id}/add-group: the groups, with their checks, to copy into the agent. */
     public function addGroupForm(int $id): string
     {
+        $this->requireManaged($id);
         $host = $this->hostRow($id);
         $groups = CheckGroups::all();
         foreach ($groups as &$g) {
@@ -252,6 +259,7 @@ class AgentConfController
     /** POST /agentconf/{id}/add-group: copies all the checks of a group into the agent (all or nothing). */
     public function addGroup(int $id): never
     {
+        $this->requireManaged($id);
         $host = $this->hostRow($id);
         $g = CheckGroups::find((int) ($_POST['group_id'] ?? 0)) ?? throw new HttpException(404, 'Group not found.');
         $r = CheckGroups::copyToHost((int) $g['id'], $id, (string) Auth::user()['username']);
@@ -273,6 +281,7 @@ class AgentConfController
     /** POST /agentconf/{id}/required: adds (or enables) the missing required checks. */
     public function addRequired(int $id): never
     {
+        $this->requireManaged($id);
         $host = $this->hostRow($id);
         try {
             $added = AgentRequired::addMissing($host, (string) Auth::user()['username']);
@@ -488,6 +497,7 @@ class AgentConfController
 
     public function download(int $id): never
     {
+        $this->requireManaged($id);
         $host = $this->hostRow($id);
         if (($why = AgentRequired::refusal($id)) !== null) {
             flash('error', $why);
@@ -510,6 +520,7 @@ class AgentConfController
      */
     public function createLink(int $id): string
     {
+        $this->requireManaged($id);
         $host = $this->hostRow($id);
         if (($why = AgentRequired::refusal($id)) !== null) {
             if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
@@ -666,6 +677,7 @@ class AgentConfController
      */
     public function deploy(int $id): never
     {
+        $this->requireManaged($id);
         $host = $this->hostRow($id);
         $by = (string) Auth::user()['username'];
         $r = AgentUpdate::publish($host, $by);
@@ -772,6 +784,38 @@ class AgentConfController
         ];
     }
 
+    /** Stops an action that changes or publishes the checks of an unmanaged agent. */
+    private function requireManaged(int $id): void
+    {
+        if (AgentUnmanaged::is($id)) {
+            flash('error', 'This agent is unmanaged: its checks are written by hand on the host. Press "Manage from Bmon" to prepare and deploy checks here.');
+            redirect("/agentconf/$id");
+        }
+    }
+
+    /** POST /agentconf/{id}/unmanage: Bmon-web stops publishing checks to the agent. */
+    public function unmanage(int $id): never
+    {
+        $host = $this->hostRow($id);
+        AgentUnmanaged::set($id, (string) Auth::user()['username']);
+        $revoked = DownloadLinks::revokeHost($id);
+        Audit::log('agentconf.unmanage', "{$host['hostname']} (id $id)" . ($revoked ? ", download link revoked" : ''));
+        flash('success', "{$host['hostname']} is now unmanaged: write its checks by hand in " . AgentChecks::monitDir()
+            . ' on the host. The checks prepared in Bmon are kept (hidden) for when it is managed again; the auto-update check, if it is there, finds nothing to install.');
+        redirect("/agentconf/$id");
+    }
+
+    /** POST /agentconf/{id}/manage: back to checks prepared and deployed from Bmon-web. */
+    public function manage(int $id): never
+    {
+        $host = $this->hostRow($id);
+        AgentUnmanaged::clear($id);
+        Audit::log('agentconf.manage', "{$host['hostname']} (id $id)");
+        flash('success', "{$host['hostname']} is managed from Bmon again. The next deploy replaces the files written by hand in "
+            . AgentChecks::monitDir() . ' with the checks prepared here: create the checks you need first ("Create check" next to the services Monit reports).');
+        redirect("/agentconf/$id");
+    }
+
     protected function hostRow(int $id): array
     {
         return Db::host($id) ?? throw new HttpException(404, 'Agent not found.');
@@ -784,6 +828,7 @@ class AgentConfController
     protected function scope(int $id): array
     {
         $host = $this->hostRow($id);
+        $this->requireManaged($id);
         return [
             'kind' => 'host', 'sid' => $id, 'id' => $id, 'base' => "/agentconf/$id",
             'name' => $host['hostname'], 'monit_hostname' => $host['monit_hostname'], 'host' => $host,

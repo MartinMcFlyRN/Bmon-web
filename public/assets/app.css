@@ -539,3 +539,8 @@ button.seg:last-child { border-right: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .list-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
 .list-foot p { margin: 0; }
+
+/* Unmanaged agents */
+.badge-unmanaged { background: #efe9f7; color: #5b3d8a; }
+.head-actions form { display: inline-flex; margin: 0; }
+.unmanaged-note .mono { font-size: 13px; }

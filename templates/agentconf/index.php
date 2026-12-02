@@ -1,4 +1,4 @@
-<?php /** @var array $agents @var array $counts @var bool $all @var int $offlineCount @var string $q @var string $sort @var string $dir @var array $updates @var bool $adv @var array $advFields */
+<?php /** @var array $agents @var array $counts @var bool $all @var int $offlineCount @var string $q @var string $sort @var string $dir @var array $updates @var bool $adv @var array $advFields @var array $unmanaged */
 $th = static fn (string $key, string $label, string $class = ''): string
     => sort_th('/agentconf', $key, $label, $sort, $dir, $class);
 ?>
@@ -68,10 +68,11 @@ $th = static fn (string $key, string $label, string $class = ''): string
       <td><?= e($a['monit_version']) ?></td>
       <td class="num"><?= e($a['services_total']) ?></td>
       <td class="num">
-        <?php if ($c === null): ?><span class="muted">—</span>
+        <?php if (isset($unmanaged[(int) $a['id']])): ?><span class="badge badge-unmanaged" title="Checks written by hand on the host">Unmanaged</span>
+        <?php elseif ($c === null): ?><span class="muted">—</span>
         <?php else: ?><?= e($c['enabled']) ?><?php if ((int) $c['n'] !== (int) $c['enabled']): ?> <span class="muted small">(+<?= (int) $c['n'] - (int) $c['enabled'] ?> disabled)</span><?php endif ?><?php endif ?>
       </td>
-      <td><?php [, $ul, $uc] = \Bmon\Web\Controllers\AgentConfController::updateBadge($updates[(int) $a['id']] ?? null); ?>
+      <td><?php [, $ul, $uc] = isset($unmanaged[(int) $a['id']]) ? [0, '', ''] : \Bmon\Web\Controllers\AgentConfController::updateBadge($updates[(int) $a['id']] ?? null); ?>
         <?= $uc !== '' ? '<span class="badge ' . e($uc) . '">' . e($ul) . '</span>' : '<span class="muted">—</span>' ?></td>
       <td class="nowrap muted"><?= e(since($a['last_seen'])) ?> ago
         <?php if ($a['offline_since'] !== null): ?><span class="status status-off">Offline</span><?php endif ?></td>

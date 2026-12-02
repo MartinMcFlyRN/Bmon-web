@@ -4,7 +4,7 @@
  * @var array $syntax @var bool $monitAvailable @var array $missingScripts
  * @var array|null $link @var array|null $newLink @var array $groupsByCheck @var array $update @var array $requiredMissing
  * @var int $enabledCount @var bool $hasGroups @var array $varsMissing @var array|null $ports
- * @var array $inventory @var array $allItems
+ * @var array $inventory @var array $allItems @var array|null $unmanaged
  */
 use Bmon\Web\AgentChecks;
 use Bmon\Web\AgentTemplates;
@@ -19,11 +19,19 @@ use Bmon\Web\Monit;
     <p class="crumbs"><a href="<?= e(url('/agentconf')) ?>">Agent</a> /</p>
     <h1 class="host-title"><?= e($host['hostname']) ?>
       <?php if ($host['offline_since'] !== null): ?><span class="status status-off">Offline</span><?php endif ?>
+      <?php if ($unmanaged !== null): ?><span class="badge badge-unmanaged">Unmanaged</span><?php endif ?>
     </h1>
     <p class="muted small"><?= e($host['remote_addr']) ?> · Monit <?= e($host['monit_version']) ?>
       · <a href="<?= e(url('/status/' . $host['id'])) ?>">Status page</a></p>
   </div>
   <div class="head-actions">
+    <?php if ($unmanaged !== null): ?>
+      <form method="post" action="<?= e(url('/agentconf/' . $host['id'] . '/manage')) ?>"
+            data-confirm="Manage the checks of <?= e($host['hostname']) ?> from Bmon again? The next deploy replaces the files written by hand on the host with the checks prepared here.">
+        <?= csrf_field() ?>
+        <button type="submit" class="btn btn-primary">Manage from Bmon</button>
+      </form>
+    <?php else: ?>
     <a class="btn" href="<?= e(url('/agentconf/' . $host['id'] . '/new')) ?>">Add check</a>
     <a class="btn" href="<?= e(url('/agentconf/' . $host['id'] . '/add-group')) ?>"<?= $hasGroups ? '' : ' title="No Group Checks defined yet"' ?>>Add group checks</a>
     <?php if ($enabledCount && !$requiredMissing && !$varsMissing): ?>
@@ -31,9 +39,23 @@ use Bmon\Web\Monit;
     <?php else: ?>
       <span class="btn btn-primary btn-disabled" title="<?= e($requiredMissing ? 'Required checks missing' : 'No enabled checks') ?>">Download zip</span>
     <?php endif ?>
+      <form method="post" action="<?= e(url('/agentconf/' . $host['id'] . '/unmanage')) ?>"
+            data-confirm="Unmanage <?= e($host['hostname']) ?>? Bmon stops preparing and deploying its checks: you write them by hand on the host. The checks prepared here are kept, hidden, and the download link is revoked.">
+        <?= csrf_field() ?>
+        <button type="submit" class="btn" title="Checks written by hand on the host, not deployed from Bmon">Unmanage</button>
+      </form>
+    <?php endif ?>
   </div>
 </div>
 
+<?php if ($unmanaged !== null): ?>
+  <div class="alert alert-info unmanaged-note">
+    <strong>Unmanaged</strong> since <?= e(fmt_dt($unmanaged['since'])) ?><?= $unmanaged['set_by'] !== '' ? ' (' . e($unmanaged['set_by']) . ')' : '' ?>:
+    Bmon does not prepare or deploy the checks of this agent. Write them by hand as files in
+    <span class="mono"><?= e(AgentChecks::monitDir()) ?></span> on the host and reload Monit; below you see what Monit reports.
+    <?php if ($checks): ?><?= count($checks) ?> check<?= count($checks) === 1 ? '' : 's' ?> prepared in Bmon before are kept, hidden, for when it is managed again.<?php endif ?>
+  </div>
+<?php else: ?>
 <?php if ($varsMissing && !$requiredMissing): ?>
   <div class="alert alert-error">Some variables have no value for this agent, so the zip cannot be downloaded or deployed:
     <?php foreach ($varsMissing as $cn => $vs): ?><br>· <span class="mono"><?= e(AgentChecks::fileName($cn)) ?></span> uses
@@ -50,6 +72,8 @@ use Bmon\Web\Monit;
     </form>
   </div>
 <?php endif ?>
+
+<?php endif /* managed */ ?>
 
 <section class="panel" id="inventory">
   <h2>Inventory <span class="muted">(<?= count($inventory) ?>)</span></h2>
@@ -95,6 +119,7 @@ use Bmon\Web\Monit;
   </div>
 </section>
 
+<?php if ($unmanaged === null): ?>
 <section class="panel">
   <h2>Checks prepared in Bmon <span class="muted">(<?= count($checks) ?>)</span></h2>
   <?php if ($checks): ?>
@@ -170,6 +195,7 @@ use Bmon\Web\Monit;
       runs <span class="mono">monit -t</span> (restoring the previous files if it fails) and reloads Monit.</p>
   </div>
 </section>
+<?php endif /* managed: checks, auto-update */ ?>
 
 <section class="panel" id="ports">
   <h2>Listening ports <span class="muted small" data-update-age>· refreshed every 5 s</span></h2>
@@ -204,10 +230,10 @@ use Bmon\Web\Monit;
         <td>
           <?php if ($m !== null): ?>
             <a class="mono small" href="<?= e(url($m['url'])) ?>"><?= e(AgentChecks::fileName($m['name'])) ?></a>
-          <?php else: ?><span class="muted small">not managed</span><?php endif ?>
+          <?php else: ?><span class="muted small"><?= $unmanaged !== null ? 'by hand' : 'not managed' ?></span><?php endif ?>
         </td>
         <td class="nowrap">
-          <?php if ($m === null): ?>
+          <?php if ($m === null && $unmanaged === null): ?>
             <a class="btn btn-sm" href="<?= e(url('/agentconf/' . $host['id'] . '/new') . '?' . http_build_query([
                 'template' => AgentTemplates::suggest((int) $r['type'], $r['name']), 'name' => $r['name']])) ?>">Create check</a>
           <?php endif ?>
@@ -216,12 +242,12 @@ use Bmon\Web\Monit;
     <?php endforeach ?>
     </tbody>
   </table>
-  <p class="hint">These are the services Monit runs now, from any configuration file on the host. Bmon knows their names and types, not their configuration:
-    "Create check" starts from the closest template.</p>
+  <p class="hint">These are the services Monit runs now, from any configuration file on the host. Bmon knows their names and types, not their configuration<?= $unmanaged === null ? ':
+    "Create check" starts from the closest template' : '' ?>.</p>
   <?php endif ?>
 </section>
 
-<?php if ($enabledCount): ?>
+<?php if ($enabledCount && $unmanaged === null): ?>
 <dialog id="download-dialog" class="dialog"<?= $newLink !== null ? ' open' : '' ?> aria-labelledby="download-title">
   <form method="dialog" class="dialog-close"><button type="submit" aria-label="Close">×</button></form>
   <h2 id="download-title">Download the configuration of <?= e($host['hostname']) ?></h2>
