@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-const BMON_WEB_VERSION = '0.35.3';
+const BMON_WEB_VERSION = '0.35.4';
 
 define('BMON_ROOT', dirname(__DIR__));
 

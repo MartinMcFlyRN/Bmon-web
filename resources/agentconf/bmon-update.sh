@@ -166,6 +166,21 @@ report() {     # $1 status, $2 version, message in $TMP/msg
         --data-urlencode "sig=$(cat "$TMP/rsig")" "$URL/agent/v1/result" > "$TMP/report.code" 2>&1
 }
 
+# --- the lines "monit -t" complains about ---------------------------------------------
+# $1 = output of monit -t. For each "file:line:" it names (up to 3), prints that line with the
+# three before and the one after, numbered, passwords of "allow user:password" and of URLs masked.
+conf_context() {
+    grep -o '^/[^:]*:[0-9]\{1,\}:' "$1" 2>/dev/null | awk '!seen[$0]++' | head -n 3 | while IFS= read -r ref; do
+        f=${ref%:*:}; l=${ref%:}; l=${l##*:}
+        [ -f "$f" ] || continue
+        echo; echo "--- $f, around line $l:"
+        awk -v a=$((l - 3)) -v b=$((l + 1)) -v l="$l" 'NR >= a && NR <= b { printf "%s%5d  %s\n", (NR == l ? ">" : " "), NR, $0 }' "$f" \
+            | sed -e 's/\(allow[[:space:]]\{1,\}[A-Za-z0-9._-]\{1,\}:\)"[^"]*"/\1"******"/' \
+                  -e 's/\(allow[[:space:]]\{1,\}[A-Za-z0-9._-]\{1,\}:\)[^"[:space:]]\{1,\}/\1******/' \
+                  -e 's#\(://[^:/@[:space:]]\{1,\}:\)[^@[:space:]]\{1,\}@#\1******@#'
+    done
+}
+
 # --- Monit update (task "monit") -----------------------------------------------------
 monit_report() {   # $1 status (installed|same|failed|rolled_back), $2 version, message in $TMP/mmsg
     mts=$(date +%s)
@@ -205,7 +220,8 @@ monit_update() {
         echo "bmon-update: Monit $MVER already installed"; return 0
     fi
     if ! "$NEWBIN" -c "$RC" -t > "$TMP/mcheck" 2>&1; then
-        monit_fail "$MVER" "Monit $MVER rejects the configuration (monit -t): $(grep -v 'syntax OK' "$TMP/mcheck" | head -n 5)"
+        monit_fail "$MVER" "Monit $MVER rejects the configuration (monit -t): $(grep -v 'syntax OK' "$TMP/mcheck" | head -n 5)
+$(conf_context "$TMP/mcheck")"
         return 1
     fi
     cp -p "$MONIT" "$REAL.previous" || { monit_fail "$MVER" "cannot back up $MONIT to $REAL.previous"; return 1; }
@@ -396,9 +412,10 @@ fi
 NFILES=$(ls "$TMP/new"/*.conf | wc -l | tr -d ' ')
 
 if ! "$MONIT" -c "$RC" -t > "$TMP/check" 2>&1; then
+    conf_context "$TMP/check" > "$TMP/context"     # before the files are put back
     restore
     if "$MONIT" -c "$RC" -t > "$TMP/check2" 2>&1; then rb='previous configuration restored'; else rb='previous configuration restored, but monit -t still fails'; fi
-    { echo "monit -t rejected version $SHORT, $rb:"; cat "$TMP/check"; } > "$TMP/msg"
+    { echo "monit -t rejected version $SHORT, $rb:"; cat "$TMP/check" "$TMP/context"; } > "$TMP/msg"
     echo "$VERSION" > "$STATE_DIR/rejected"
     report rolled_back "$VERSION"
     fail "monit -t rejected version $SHORT: $rb"

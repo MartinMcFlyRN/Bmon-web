@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.4 — 2026-12-03
+
+No migrations. **Deploy the agents again** to give them the updated auto-update script.
+
+- When `monit -t` rejects the configuration (a new Monit version during *Update Monit*, or a deployed configuration), the message sent to Bmon-web now shows the lines it complains about: for each `file:line` of the error (up to three), that line marked with `>`, the three before and the one after, numbered. Passwords of `allow user:password` and of URLs are masked. For a rejected deploy the lines are the ones of the new files, read before the previous ones are put back
+- Note: Monit 6.1 requires programs with arguments to be quoted (`stop program = "/etc/init.d/foo stop"`), also in hand-written files
+
 ## 0.35.3 — 2026-12-03
 
 No migrations. Existing checks are not changed: edit them (or create them again) to get the new lines.
