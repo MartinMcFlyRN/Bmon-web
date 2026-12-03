@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.0 — 2026-12-03
+
+**Run `bin/bmon-web migrate` after upgrading** (tables `monit_binaries`, `agent_monit_updates`, column `agent_update_state.caps`), then **deploy each agent once** to give it the new auto-update script.
+
+- **Agent → Monit versions**: upload Monit binaries (the mmonit.com tarball or the executable), one per version and architecture; architecture read from the ELF header, version from the binary
+- **Update Monit** on the agents selected in Agent → Manage (and *Update Monit…* on the agent page): the newest uploaded version above the current one is preselected for each agent's architecture; agents without a matching binary or with an old auto-update script are listed with the reason
+- The auto-update script takes the task `monit`: downloads the binary (signed, SHA-256), checks `monit -V` and `monit -t` with it, keeps the old binary, replaces it and restarts Monit detached; if the new Monit does not answer within a minute it puts the old one back and reports it. New endpoints `GET /agent/v1/monit`, `POST /agent/v1/monit-result`
+- **Monit binary** panel on the agent page (refreshed every 5 s) and status badge in the Monit column of the list: waiting, downloading, restarting, updated, failed (with the reason); a waiting update can be cancelled
+- Agent list: every agent can be selected; *Delete offline agents* deletes only the offline ones among them
+- Menu: *Installer* is now **Monit Installer**
+- Audit log: `agentconf.monit_bin_upload`, `agentconf.monit_bin_delete`, `agentconf.monit_update`, `agentconf.monit_update_cancel`, and from the agents `agentconf.monit_download`, `agentconf.monit_installed`, `agentconf.monit_failed`, `agentconf.monit_rolled_back`
+
 ## 0.34.0 — 2026-12-02
 
 **Run `bin/bmon-web migrate` after upgrading** (table `agent_unmanaged`).

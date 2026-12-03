@@ -32,7 +32,8 @@ $tab = static fn (string $id): string => $nav === $id ? ' class="active" aria-cu
             $acSection = str_starts_with($uri, url('/agentconf/groups')) ? 'groups'
                 : (str_starts_with($uri, url('/agentconf/templates')) ? 'templates'
                 : (str_starts_with($uri, url('/agentconf/installer')) ? 'installer'
-                : (str_starts_with($uri, url('/inventory')) ? 'inventory' : 'manage'))); ?>
+                : (str_starts_with($uri, url('/agentconf/monit-versions')) ? 'monit-versions'
+                : (str_starts_with($uri, url('/inventory')) ? 'inventory' : 'manage')))); ?>
       <div class="tab-menu<?= $nav === 'agentconf' ? ' active' : '' ?>" data-menu>
         <button type="button" class="tab-menu-btn" aria-haspopup="true" aria-expanded="false">Agent <span class="caret" aria-hidden="true">▾</span></button>
         <div class="tab-menu-list" role="menu">
@@ -40,7 +41,8 @@ $tab = static fn (string $id): string => $nav === $id ? ' class="active" aria-cu
           <a role="menuitem" href="<?= e(url('/inventory')) ?>"<?= $sub('/inventory') ?>>Inventory</a>
           <a role="menuitem" href="<?= e(url('/agentconf/groups')) ?>"<?= $sub('/agentconf/groups') ?>>Group Checks</a>
           <a role="menuitem" href="<?= e(url('/agentconf/templates')) ?>"<?= $sub('/agentconf/templates') ?>>Custom Templates</a>
-          <a role="menuitem" href="<?= e(url('/agentconf/installer')) ?>"<?= $sub('/agentconf/installer') ?>>Installer</a>
+          <a role="menuitem" href="<?= e(url('/agentconf/installer')) ?>"<?= $sub('/agentconf/installer') ?>>Monit Installer</a>
+          <a role="menuitem" href="<?= e(url('/agentconf/monit-versions')) ?>"<?= $sub('/agentconf/monit-versions') ?>>Monit versions</a>
         </div>
       </div>
       <div class="tab-menu<?= $nav === 'admin' ? ' active' : '' ?>" data-menu>

@@ -32,7 +32,7 @@ Composer dependencies: copy the files, configure, run the migrations.
 - `bin/bmon-web` CLI: migrations and user management (first admin, password reset)
 
 - **Status**: list of all hosts with state (OK / N failing / offline), CPU, memory, load, failing/total services and last report
-- **Deleting a host** (administrators): on the page of an offline host, *Delete host* (confirmed by typing its name) removes it with everything about it — services, events and service groups in the collector database, name, notes, Monit address, inventory, AgentConf checks, published versions, auto-update state and download links. The audit log keeps a line about it. If its Monit reports again, it comes back as a new host. Several offline hosts at once: select them in the Agent list and press *Delete selected agents* (confirmed by typing how many they are). Needs `GRANT DELETE ON bmon_collector.hosts`.
+- **Deleting a host** (administrators): on the page of an offline host, *Delete host* (confirmed by typing its name) removes it with everything about it — services, events and service groups in the collector database, name, notes, Monit address, inventory, AgentConf checks, published versions, auto-update state and download links. The audit log keeps a line about it. If its Monit reports again, it comes back as a new host. Several offline hosts at once: select them in the Agent list and press *Delete offline agents* (confirmed by typing how many they are). Needs `GRANT DELETE ON bmon_collector.hosts`.
   - filters All / OK / Failing / Offline with counts, search by host name or address, sortable columns, 100 hosts per page
 - **Host page** (click a host): host and Monit details, every service with its state (failing checks decoded from the Monit status, not monitored, initializing, pending action) and a summary per type: load/CPU/memory/swap for the system, space and inodes for filesystems, PID/uptime/CPU/memory for processes, response time for remote host ports and ping, size and modification time for files, exit status and output for programs, link and traffic for network interfaces; "All values" shows every metric Monit sent. Plus service groups and the last 30 events. The services table can be sorted by status, name, type, "since" and last check.
 - **Auto-refresh** (off, 5 s, 10 s, 30 s, 1 min) on Dashboard, Status and host pages, remembered per browser; it pauses while the tab is hidden, you are typing or an "All values" panel is open. The sort order is kept across refreshes.
@@ -274,7 +274,8 @@ The **AgentConf** menu (administrators only) prepares Monit configurations for
 the agents, to install on each node with all its checks ready.
 
 - **Menu**: **Agent** is a dropdown with **Manage** (the agents and their
-  checks), **Inventory**, **Group Checks**, **Custom Templates** and **Installer**.
+  checks), **Inventory**, **Group Checks**, **Custom Templates**, **Monit Installer**
+  and **Monit versions**.
 - **Searching agents**: the box of the Manage list searches name, address, OS
   and Monit version; the **Advanced search** flag adds fields for **OS**
   (distribution name, version or codename from the OS information check),
@@ -291,7 +292,7 @@ the agents, to install on each node with all its checks ready.
   search and order, as a CSV with agent name, kernel and public IP (public
   IPv4 then IPv6 addresses from the OS information check, or the report
   address when that is public; separated by spaces).
-- **Installer**: packages to set up Monit on a new server. *Add package* asks
+- **Monit Installer**: packages to set up Monit on a new server. *Add package* asks
   for a name, the install directory (default `/usr/local/monit`), the **Monit
   binary** and the **monit.pem** (private key + certificate for HTTPS), the
   httpd user, password and port; the binary and the pem are stored in the
@@ -487,7 +488,7 @@ the agents, to install on each node with all its checks ready.
 
 ### Auto-update
 
-Once installed by hand (or with a package of Agent → Installer), an agent can
+Once installed by hand (or with a package of Agent → Monit Installer), an agent can
 update itself: on its page, **Deploy configuration to host** makes the current
 enabled checks the version the agent downloads, and the **Bmon auto-update**
 check (template in "Monit settings") installs it.
@@ -542,6 +543,42 @@ The scripts of **Bmon auto-update** and **OS information** always go in the
 zip in the version bundled with Bmon-web (`resources/agentconf/`), whatever
 the copy stored in the check: upgrading Bmon-web and deploying each agent once
 brings every agent the new scripts.
+
+#### Monit versions and Monit updates
+
+**Agent → Monit versions** keeps Monit binaries, one per version and
+architecture: upload the tarball from mmonit.com
+(`monit-5.34.4-linux-x64.tar.gz`, its `bin/monit` is taken) or the `monit`
+executable. The architecture (x86_64, aarch64, arm, i686, riscv64, ppc64le,
+s390x) comes from the ELF header and the version from the binary (or type it).
+Uploading the same version and architecture again replaces the binary.
+
+To update agents, select them in **Agent → Manage** and press **Update Monit**
+(or *Update Monit…* in the **Monit binary** panel of an agent). The next page
+lists the agents with their architecture (from Monit's report or the OS
+information check) and current version, and preselects the newest uploaded
+version above it; agents without a binary for their architecture, or whose
+auto-update script is too old, are shown with the reason. The update goes
+through the Bmon auto-update check, started at once via Monit httpd (or at
+its next run):
+
+1. Bmon-web answers with `X-Bmon-Tasks: monit`; the script downloads the
+   binary from `/agent/v1/monit`, signed with the httpd password like the zip,
+   and checks the signature and the SHA-256;
+2. the new binary must run (`monit -V` says the expected version: a wrong
+   architecture or missing libraries stop here) and accept the configuration
+   (`monit -t`);
+3. the current binary (the real file behind `--monit`) is kept in
+   `/var/lib/bmon-update/monit.previous`, replaced atomically, and Monit
+   restarts (systemd, or quit and start), detached;
+4. if the new Monit does not answer `monit summary` within a minute, the old
+   binary goes back and Monit restarts again; the next run reports it.
+
+The **Monit binary** panel of the agent page and the Monit column of the list
+follow the update: *waiting*, *downloading*, *restarting*, *updated to …*
+(when Monit reports the new version) or *failed* with the reason. A waiting
+update can be cancelled. The auto-update script needs Bmon-web 0.35.0 or later:
+deploy each agent once.
 
 #### Listening ports (on demand)
 

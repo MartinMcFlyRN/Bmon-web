@@ -4,7 +4,7 @@
  * @var array $syntax @var bool $monitAvailable @var array $missingScripts
  * @var array|null $link @var array|null $newLink @var array $groupsByCheck @var array $update @var array $requiredMissing
  * @var int $enabledCount @var bool $hasGroups @var array $varsMissing @var array|null $ports
- * @var array $inventory @var array $allItems @var array|null $unmanaged
+ * @var array $inventory @var array $allItems @var array|null $unmanaged @var array|null $monitJob @var string $monitArch
  */
 use Bmon\Web\AgentChecks;
 use Bmon\Web\AgentTemplates;
@@ -196,6 +196,23 @@ use Bmon\Web\Monit;
   </div>
 </section>
 <?php endif /* managed: checks, auto-update */ ?>
+
+<section class="panel" id="monit">
+  <h2>Monit binary <span class="muted small" data-update-age>· refreshed every 5 s</span></h2>
+  <div class="card">
+    <div data-update-status="<?= e(url('/agentconf/' . $host['id'] . '/monit-status')) ?>">
+      <?= \Bmon\Web\View::render('agentconf/_monit', ['host' => $host, 'monitJob' => $monitJob, 'monitArch' => $monitArch], null) ?>
+    </div>
+    <div class="form-actions">
+      <a class="btn" href="<?= e(url('/agentconf/monit-update') . '?' . http_build_query(['ids' => [$host['id']]])) ?>">Update Monit…</a>
+      <?php if ($monitJob !== null && $monitJob['status'] === 'pending'): ?>
+        <form method="post" action="<?= e(url('/agentconf/' . $host['id'] . '/monit-update/cancel')) ?>">
+          <?= csrf_field() ?><button type="submit" class="btn">Cancel the update</button>
+        </form>
+      <?php endif ?>
+    </div>
+  </div>
+</section>
 
 <section class="panel" id="ports">
   <h2>Listening ports <span class="muted small" data-update-age>· refreshed every 5 s</span></h2>

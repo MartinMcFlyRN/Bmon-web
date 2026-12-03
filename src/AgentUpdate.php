@@ -248,11 +248,12 @@ final class AgentUpdate
         return (string) Db::value('SELECT zip FROM agent_releases WHERE id = ?', [$releaseId]);
     }
 
-    public static function recordPoll(int $hostId, string $installed): void
+    public static function recordPoll(int $hostId, string $installed, string $caps = ''): void
     {
         self::touchState($hostId, [
             'last_poll_at' => now_utc(), 'last_poll_ip' => client_ip(),
             'installed_version' => preg_match('/^[0-9a-f]{64}$/', $installed) ? $installed : '',
+            'caps' => substr(preg_replace('/[^a-z,]/', '', $caps), 0, 64),
         ]);
     }
 

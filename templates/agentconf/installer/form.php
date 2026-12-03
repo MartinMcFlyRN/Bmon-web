@@ -8,7 +8,7 @@ $base = $p['base_dir'] ?: '/usr/local/monit';
 ?>
 <div class="page-head">
   <div>
-    <p class="crumbs"><a href="<?= e(url('/agentconf')) ?>">Agent</a> / <a href="<?= e(url('/agentconf/installer')) ?>">Installer</a> /</p>
+    <p class="crumbs"><a href="<?= e(url('/agentconf')) ?>">Agent</a> / <a href="<?= e(url('/agentconf/installer')) ?>">Monit Installer</a> /</p>
     <h1><?= $id === null ? 'Add package' : e($p['name']) ?></h1>
   </div>
 </div>

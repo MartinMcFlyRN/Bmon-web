@@ -17,7 +17,11 @@
 #    "set httpd" settings changed, e.g. a new certificate).
 #
 # Bmon-web can also ask for one-off tasks (header X-Bmon-Tasks): "ports" sends
-# the listening TCP/UDP sockets (ss -tulpn, or netstat -tulpn) to Bmon-web.
+# the listening TCP/UDP sockets (ss -tulpn, or netstat -tulpn) to Bmon-web;
+# "monit" installs another Monit binary (Agent → Manage → Update Monit): it is
+# signed like the zip, must run here ("monit -V") and accept the configuration
+# ("monit -t"); the old binary is kept and put back if the new Monit does not
+# answer within a minute after the restart.
 #
 # Needs: sh, curl, unzip, openssl, od. The password never appears on a command
 # line (ps), only in files of a private temporary directory.
@@ -154,13 +158,105 @@ report() {     # $1 status, $2 version, message in $TMP/msg
         --data-urlencode "sig=$(cat "$TMP/rsig")" "$URL/agent/v1/result" > "$TMP/report.code" 2>&1
 }
 
+# --- Monit update (task "monit") -----------------------------------------------------
+monit_report() {   # $1 status (installed|same|failed|rolled_back), $2 version, message in $TMP/mmsg
+    mts=$(date +%s)
+    { printf '%s|monit-result|%s|%s|%s|%s\n' "$PROTO" "$MONIT_ID" "$mts" "$2" "$1"; cat "$TMP/mmsg"; } | hmac > "$TMP/mrsig"
+    $CURL -o /dev/null --data-urlencode "id=$MONIT_ID" --data-urlencode "user=$HUSER" --data-urlencode "ts=$mts" \
+        --data-urlencode "version=$2" --data-urlencode "status=$1" --data-urlencode "message@$TMP/mmsg" \
+        --data-urlencode "sig=$(cat "$TMP/mrsig")" "$URL/agent/v1/monit-result" 2>/dev/null
+}
+monit_fail() {     # $1 version, $2 message
+    echo "$2" > "$TMP/mmsg"; monit_report failed "$1"; echo "bmon-update: Monit update: $2"
+}
+monit_version_of() { "$1" -V 2>/dev/null | sed -n 's/.*[Vv]ersion \([0-9][0-9.]*\).*/\1/p' | head -n 1; }
+monit_update() {
+    mts=$(date +%s)
+    msig=$(printf '%s|monit|%s|%s' "$PROTO" "$MONIT_ID" "$mts" | hmac)
+    mcode=$($CURL -o "$TMP/monit.new" -D "$TMP/mheaders" -w '%{http_code}' \
+        "$URL/agent/v1/monit?id=$MONIT_ID&user=$HUSER&ts=$mts&sig=$msig" 2>"$TMP/curl.err")
+    [ "$mcode" = 200 ] || { echo "bmon-update: Monit update: Bmon-web answered $mcode: $(head -c 200 "$TMP/monit.new" 2>/dev/null)"; return 1; }
+    MVER=$(header X-Bmon-Monit-Version "$TMP/mheaders" | tr -cd '0-9.')
+    MSHA=$(header X-Bmon-Monit-Sha256 "$TMP/mheaders" | tr -cd '0-9a-f')
+    [ -n "$MVER" ] && [ "$(sha256_hex < "$TMP/monit.new")" = "$MSHA" ] || { monit_fail "$MVER" "the binary does not match its SHA-256: download corrupted?"; return 1; }
+    MWANT=$(printf '%s|monit-bin|%s|%s|%s|%s' "$PROTO" "$MONIT_ID" "$mts" "$MSHA" "$MVER" | hmac)
+    [ "$(header X-Bmon-Signature "$TMP/mheaders" | tr -cd '0-9a-f')" = "$MWANT" ] || { monit_fail "$MVER" "wrong signature on the binary: not from Bmon-web, refused"; return 1; }
+    chmod 755 "$TMP/monit.new"
+    OLDV=$(monit_version_of "$MONIT")
+    NEWV=$(monit_version_of "$TMP/monit.new")
+    if [ "$NEWV" != "$MVER" ]; then
+        monit_fail "$MVER" "the new binary does not run here (monit -V: $("$TMP/monit.new" -V 2>&1 | head -n 1)): wrong architecture or missing libraries?"
+        return 1
+    fi
+    REAL=$(readlink -f "$MONIT" 2>/dev/null || echo "$MONIT")
+    if [ "$OLDV" = "$MVER" ] && cmp -s "$REAL" "$TMP/monit.new"; then
+        echo "Monit $MVER is already installed in $REAL" > "$TMP/mmsg"; monit_report same "$MVER"
+        echo "bmon-update: Monit $MVER already installed"; return 0
+    fi
+    if ! "$TMP/monit.new" -c "$RC" -t > "$TMP/mcheck" 2>&1; then
+        monit_fail "$MVER" "Monit $MVER rejects the configuration (monit -t): $(grep -v 'syntax OK' "$TMP/mcheck" | head -n 5)"
+        return 1
+    fi
+    cp -p "$REAL" "$STATE_DIR/monit.previous" || { monit_fail "$MVER" "cannot back up $REAL"; return 1; }
+    echo "$OLDV" > "$STATE_DIR/monit.previous.version"
+    if ! { cp "$TMP/monit.new" "$REAL.bmon-new" && chmod 755 "$REAL.bmon-new" && mv -f "$REAL.bmon-new" "$REAL"; }; then
+        rm -f "$REAL.bmon-new"; monit_fail "$MVER" "cannot replace $REAL"; return 1
+    fi
+    # restart detached (Monit kills its children when it stops), watch it, put the old binary back if needed
+    SYSD=no
+    command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet monit 2>/dev/null && SYSD=yes
+    q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+    {
+        echo '#!/bin/sh'
+        echo 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+        echo "BIN=$(q "$REAL") RC=$(q "$RC") STATE=$(q "$STATE_DIR") SYSD=$SYSD NEWV=$(q "$MVER") OLDV=$(q "$OLDV")"
+        cat <<'HELPER'
+restart() {
+    if [ "$SYSD" = yes ]; then systemctl restart monit
+    else "$BIN" -c "$RC" quit >/dev/null 2>&1; i=0
+        while [ $i -lt 20 ] && "$BIN" -c "$RC" summary >/dev/null 2>&1; do sleep 1; i=$((i + 1)); done
+        "$BIN" -c "$RC" >/dev/null 2>&1
+    fi
+}
+answers() { i=0; while [ $i -lt 12 ]; do sleep 5; "$BIN" -c "$RC" summary >/dev/null 2>&1 && return 0; i=$((i + 1)); done; return 1; }
+sleep 2
+restart
+if ! answers; then
+    cp -p "$STATE/monit.previous" "$BIN.bmon-old" && mv -f "$BIN.bmon-old" "$BIN"
+    restart
+    if answers; then r="Monit $OLDV restored and running"; else r="Monit $OLDV restored, but it does not answer either"; fi
+    echo "Monit $NEWV did not answer within a minute after the restart: $r." > "$STATE/monit-failed"
+    echo "$NEWV" > "$STATE/monit-failed.version"
+fi
+rm -f "$0"
+HELPER
+    } > "$STATE_DIR/monit-restart.sh"
+    chmod 700 "$STATE_DIR/monit-restart.sh"
+    echo "Monit ${OLDV:-?} -> $MVER installed in $REAL (old binary kept in $STATE_DIR/monit.previous); restarting Monit." > "$TMP/mmsg"
+    monit_report installed "$MVER"
+    if [ $SYSD = yes ] && command -v systemd-run >/dev/null 2>&1; then
+        systemd-run --quiet --no-block --collect sh "$STATE_DIR/monit-restart.sh"
+    else
+        S=''; command -v setsid >/dev/null 2>&1 && S=setsid
+        $S nohup sh "$STATE_DIR/monit-restart.sh" </dev/null >/dev/null 2>&1 &
+    fi
+    echo "bmon-update: Monit $OLDV -> $MVER installed, restarting Monit"
+    return 0
+}
+# a Monit update put back after the last restart: tell Bmon-web
+if [ -s "$STATE_DIR/monit-failed" ]; then
+    cp "$STATE_DIR/monit-failed" "$TMP/mmsg"
+    monit_report rolled_back "$(tr -cd '0-9.' < "$STATE_DIR/monit-failed.version" 2>/dev/null)"
+    rm -f "$STATE_DIR/monit-failed" "$STATE_DIR/monit-failed.version"
+fi
+
 # --- ask Bmon-web --------------------------------------------------------------------
 HAVE=$(cat "$STATE_DIR/version" 2>/dev/null | tr -cd '0-9a-f')
 TS=$(date +%s)
 SIG=$(printf '%s|config|%s|%s|%s' "$PROTO" "$MONIT_ID" "$TS" "$HAVE" | hmac)
 CODE=$($CURL -o "$TMP/zip" -D "$TMP/headers" -w '%{http_code}' \
-    "$URL/agent/v1/config?id=$MONIT_ID&user=$HUSER&ts=$TS&have=$HAVE&sig=$SIG" 2>"$TMP/curl.err")
-header() { tr -d '\r' < "$TMP/headers" | awk -v h="$1" 'BEGIN { h = tolower(h) }
+    "$URL/agent/v1/config?id=$MONIT_ID&user=$HUSER&ts=$TS&have=$HAVE&caps=ports,monit&sig=$SIG" 2>"$TMP/curl.err")
+header() { tr -d '\r' < "${2:-$TMP/headers}" | awk -v h="$1" 'BEGIN { h = tolower(h) }
     { i = index($0, ":"); if (i && tolower(substr($0, 1, i - 1)) == h) { v = substr($0, i + 1); sub(/^[ \t]+/, "", v) } }
     END { print v }'; }
 # one-off tasks asked by Bmon-web (done whatever the answer about the configuration)
@@ -179,6 +275,12 @@ case ",$TASKS," in
         $CURL -o /dev/null --data-urlencode "id=$MONIT_ID" --data-urlencode "user=$HUSER" --data-urlencode "ts=$pts" \
             --data-urlencode "output@$TMP/ports" --data-urlencode "sig=$(cat "$TMP/psig")" "$URL/agent/v1/ports" 2>/dev/null \
             || echo "bmon-update: cannot send the listening ports"
+        ;;
+esac
+case ",$TASKS," in
+    *,monit,*)
+        # the configuration, if a new one is published, is installed at the next run
+        if monit_update; then exit 0; else exit 1; fi
         ;;
 esac
 

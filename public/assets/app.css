@@ -544,3 +544,14 @@ button.seg:last-child { border-right: 0; }
 .badge-unmanaged { background: #efe9f7; color: #5b3d8a; }
 .head-actions form { display: inline-flex; margin: 0; }
 .unmanaged-note .mono { font-size: 13px; }
+
+/* Agent → Monit versions */
+.monit-upload h2 { margin-top: 0; }
+.monit-upload-grid { display: grid; grid-template-columns: minmax(240px, 2fr) minmax(120px, 1fr) minmax(200px, 2fr) auto; gap: 12px; align-items: end; }
+.monit-upload-grid label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 14px; }
+.monit-upload-grid input[type=text] { width: 100%; }
+@media (max-width: 800px) { .monit-upload-grid { grid-template-columns: 1fr; } }
+.monit-now { margin: 0 0 6px; }
+.monit-msg { max-height: 220px; overflow: auto; margin: 8px 0 0; }
+#monit .form-actions { margin-top: 12px; }
+#monit .form-actions form { display: inline-flex; margin: 0; }

@@ -15,7 +15,7 @@ $online = array_values(array_filter($hosts, static fn ($h) => $h['offline_since'
 <?php endif ?>
 
 <?php if ($online): ?>
-  <div class="alert alert-warn"><?= count($online) ?> selected agent<?= count($online) === 1 ? ' is' : 's are' ?> reporting again and will be left alone:
+  <div class="alert alert-warn"><?= count($online) ?> selected agent<?= count($online) === 1 ? ' is' : 's are' ?> online (still reporting) and will be left alone:
     <?= e(implode(', ', array_column($online, 'hostname'))) ?>.</div>
 <?php endif ?>
 

@@ -12,7 +12,7 @@ use Bmon\Web\Db;
 use Bmon\Web\HttpException;
 use Bmon\Web\View;
 
-/** Agent → Installer: packages to install Monit on new servers. */
+/** Agent → Monit Installer: packages to install Monit on new servers. */
 final class InstallerController
 {
     private const SYSTEM_DIRS = ['/', '/etc', '/usr', '/usr/local', '/usr/bin', '/usr/sbin', '/usr/local/bin', '/bin', '/sbin',
@@ -21,7 +21,7 @@ final class InstallerController
     public function index(): string
     {
         return View::render('agentconf/installer/index', [
-            'title' => 'Installer', 'nav' => 'agentconf', 'packages' => AgentPackages::all(),
+            'title' => 'Monit Installer', 'nav' => 'agentconf', 'packages' => AgentPackages::all(),
         ]);
     }
 

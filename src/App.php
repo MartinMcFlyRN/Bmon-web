@@ -10,6 +10,7 @@ use Bmon\Web\Controllers\AgentUpdateController;
 use Bmon\Web\Controllers\CustomTemplatesController;
 use Bmon\Web\Controllers\GroupChecksController;
 use Bmon\Web\Controllers\InstallerController;
+use Bmon\Web\Controllers\MonitVersionsController;
 use Bmon\Web\Controllers\AuthController;
 use Bmon\Web\Controllers\DashboardController;
 use Bmon\Web\Controllers\InventoryController;
@@ -63,6 +64,9 @@ final class App
         $r->post('/agentconf/templates/{id}', [CustomTemplatesController::class, 'update'], 'admin');
         $r->post('/agentconf/templates/{id}/delete', [CustomTemplatesController::class, 'delete'], 'admin');
         $r->post('/agentconf/templates/{id}/clone', [CustomTemplatesController::class, 'clone'], 'admin');
+        $r->get('/agentconf/monit-versions', [MonitVersionsController::class, 'index'], 'admin');
+        $r->post('/agentconf/monit-versions', [MonitVersionsController::class, 'upload'], 'admin');
+        $r->post('/agentconf/monit-versions/{id}/delete', [MonitVersionsController::class, 'delete'], 'admin');
         $r->get('/agentconf/installer', [InstallerController::class, 'index'], 'admin');
         $r->get('/agentconf/installer/new', [InstallerController::class, 'newForm'], 'admin');
         $r->post('/agentconf/installer/new', [InstallerController::class, 'create'], 'admin');
@@ -84,6 +88,10 @@ final class App
         $r->post('/agentconf/groups/{id}/checks/{checkId}/delete', [GroupChecksController::class, 'delete'], 'admin');
         $r->post('/agentconf/groups/{id}/checks/delete', [GroupChecksController::class, 'deleteChecks'], 'admin');
         $r->get('/agentconf/export', [AgentConfController::class, 'export'], 'admin');
+        $r->get('/agentconf/monit-update', [AgentConfController::class, 'monitUpdateForm'], 'admin');
+        $r->post('/agentconf/monit-update', [AgentConfController::class, 'monitUpdate'], 'admin');
+        $r->post('/agentconf/{id}/monit-update/cancel', [AgentConfController::class, 'monitUpdateCancel'], 'admin');
+        $r->get('/agentconf/{id}/monit-status', [AgentConfController::class, 'monitStatus'], 'admin');
         $r->get('/agentconf/delete', [AgentConfController::class, 'deleteConfirm'], 'admin');
         $r->post('/agentconf/delete', [AgentConfController::class, 'deleteMany'], 'admin');
         $r->get('/agentconf/{id}', [AgentConfController::class, 'host'], 'admin');
@@ -112,6 +120,8 @@ final class App
         $r->get('/agent/v1/config', [AgentUpdateController::class, 'config'], 'public');
         $r->post('/agent/v1/result', [AgentUpdateController::class, 'result'], 'public');
         $r->post('/agent/v1/ports', [AgentUpdateController::class, 'ports'], 'public');
+        $r->get('/agent/v1/monit', [AgentUpdateController::class, 'monit'], 'public');
+        $r->post('/agent/v1/monit-result', [AgentUpdateController::class, 'monitResult'], 'public');
 
         $r->get('/admin/users', [AdminController::class, 'users'], 'admin');
         $r->get('/admin/users/new', [AdminController::class, 'newUser'], 'admin');

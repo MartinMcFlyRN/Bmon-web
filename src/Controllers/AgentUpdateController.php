@@ -6,6 +6,8 @@ namespace Bmon\Web\Controllers;
 
 use Bmon\Web\AgentUpdate;
 use Bmon\Web\Audit;
+use Bmon\Web\MonitBinaries;
+use Bmon\Web\MonitUpdates;
 use Bmon\Web\HttpException;
 
 /**
@@ -26,8 +28,8 @@ final class AgentUpdateController
             [$host, $key] = AgentUpdate::authenticate($in, AgentUpdate::configData($in));
             $id = (int) $host['id'];
             $have = is_string($in['have'] ?? null) ? $in['have'] : '';
-            AgentUpdate::recordPoll($id, $have);
-            if ($tasks = \Bmon\Web\AgentPorts::tasks($id)) {
+            AgentUpdate::recordPoll($id, $have, is_string($in['caps'] ?? null) ? $in['caps'] : '');
+            if ($tasks = array_merge(\Bmon\Web\AgentPorts::tasks($id), MonitUpdates::tasks($id))) {
                 header('X-Bmon-Tasks: ' . implode(',', $tasks));
             }
 
@@ -82,6 +84,56 @@ final class AgentUpdateController
             [$host] = AgentUpdate::authenticate($in, $data);
             \Bmon\Web\AgentPorts::store((int) $host['id'], $in['output'] ?? '');
             Audit::log('agentconf.ports_scanned', "{$host['hostname']} (id {$host['id']})", ['id' => null, 'username' => 'agent']);
+            echo "ok\n";
+        });
+    }
+
+    /**
+     * GET /agent/v1/monit: id, user, ts, sig (PROTO|monit|id|ts). The Monit binary waiting for this
+     * agent, with X-Bmon-Monit-Version, X-Bmon-Monit-Sha256 and X-Bmon-Signature
+     * (PROTO|monit-bin|id|ts|sha256|version, keyed with the httpd password).
+     */
+    public function monit(): never
+    {
+        $this->plain(function (): void {
+            $in = array_map(static fn ($v) => is_string($v) ? $v : '', $_GET);
+            [$host, $key] = AgentUpdate::authenticate($in, AgentUpdate::PROTO . '|monit|' . ($in['id'] ?? '') . '|' . ($in['ts'] ?? ''));
+            $id = (int) $host['id'];
+            $job = MonitUpdates::pending($id) ?? throw new HttpException(404, 'No Monit update waiting for this agent.');
+            $bin = MonitBinaries::data((int) $job['binary_id']);
+            if (!hash_equals($job['sha256'], hash('sha256', $bin))) {
+                throw new HttpException(500, 'The stored binary is damaged: upload it again.');
+            }
+            MonitUpdates::set($id, 'sent', 'Binary downloaded by the agent at ' . now_utc() . ' UTC.');
+            header('X-Bmon-Monit-Version: ' . $job['target_version']);
+            header('X-Bmon-Monit-Sha256: ' . $job['sha256']);
+            header('X-Bmon-Signature: ' . AgentUpdate::sign($key, AgentUpdate::PROTO . '|monit-bin|' . $in['id'] . '|' . $in['ts'] . '|'
+                . $job['sha256'] . '|' . $job['target_version']));
+            header('Content-Type: application/octet-stream');
+            header('Content-Length: ' . strlen($bin));
+            Audit::log('agentconf.monit_download', "{$host['hostname']} (id $id) Monit {$job['target_version']} {$job['target_arch']} from " . client_ip(),
+                ['id' => null, 'username' => 'agent']);
+            echo $bin;
+        });
+    }
+
+    /** POST /agent/v1/monit-result: id, user, ts, status, version, message, sig (PROTO|monit-result|id|ts|version|status\nmessage). */
+    public function monitResult(): never
+    {
+        $this->plain(function (): void {
+            $in = array_map(static fn ($v) => is_string($v) ? $v : '', $_POST);
+            $in['message'] = str_replace("\r\n", "\n", $in['message'] ?? '');
+            $status = $in['status'] ?? '';
+            $version = $in['version'] ?? '';
+            [$host] = AgentUpdate::authenticate($in, AgentUpdate::PROTO . '|monit-result|' . ($in['id'] ?? '') . '|' . ($in['ts'] ?? '')
+                . '|' . $version . '|' . $status . "\n" . $in['message']);
+            if (!in_array($status, ['installed', 'same', 'failed', 'rolled_back'], true) || !preg_match('/^[0-9.]{0,32}$/', $version)) {
+                throw new HttpException(400, 'Malformed result.');
+            }
+            $id = (int) $host['id'];
+            MonitUpdates::set($id, match ($status) { 'installed' => 'installed', 'same' => 'done', default => 'failed' }, $in['message']);
+            Audit::log('agentconf.monit_' . $status, "{$host['hostname']} (id $id) Monit $version: " . strtok($in['message'], "\n"),
+                ['id' => null, 'username' => 'agent']);
             echo "ok\n";
         });
     }

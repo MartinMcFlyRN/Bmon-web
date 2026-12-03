@@ -1,4 +1,4 @@
-<?php /** @var array $agents @var array $counts @var bool $all @var int $offlineCount @var string $q @var string $sort @var string $dir @var array $updates @var bool $adv @var array $advFields @var array $unmanaged */
+<?php /** @var array $agents @var array $counts @var bool $all @var int $offlineCount @var string $q @var string $sort @var string $dir @var array $updates @var bool $adv @var array $advFields @var array $unmanaged @var array $monitUpdates */
 $th = static fn (string $key, string $label, string $class = ''): string
     => sort_th('/agentconf', $key, $label, $sort, $dir, $class);
 ?>
@@ -39,24 +39,21 @@ $th = static fn (string $key, string $label, string $class = ''): string
 <?php if (!$agents): ?>
   <div class="card muted"><?= $q !== '' || $advActive ? 'No agents match the search.' : 'No ' . ($all ? '' : 'active ') . 'agents.' ?></div>
 <?php else: ?>
-<?php $anyOffline = (bool) array_filter($agents, static fn ($a) => $a['offline_since'] !== null); ?>
-<form method="get" action="<?= e(url('/agentconf/delete')) ?>" id="bulk" class="bulk-bar" data-bulk<?= $anyOffline ? '' : ' hidden' ?>>
-  <button type="submit" class="btn btn-danger" data-bulk-submit disabled>Delete selected agents <span data-bulk-count>(0)</span></button>
-  <span class="muted small">Only offline agents can be selected: an agent still reporting would come back at its next report.</span>
+<form method="get" action="<?= e(url('/agentconf/monit-update')) ?>" id="bulk" class="bulk-bar" data-bulk>
+  <button type="submit" class="btn" data-bulk-submit disabled>Update Monit <span data-bulk-count>(0)</span></button>
+  <button type="submit" class="btn btn-danger" formaction="<?= e(url('/agentconf/delete')) ?>" data-bulk-submit data-bulk-only="offline" disabled
+          title="Only offline agents are deleted: an agent still reporting would come back at its next report">Delete offline agents <span data-bulk-count>(0)</span></button>
+  <span class="muted small">Select agents to update their Monit binary (Agent → Monit versions) or to delete the offline ones.</span>
 </form>
 <table class="table">
-  <thead><tr><th class="col-check"><input type="checkbox" data-bulk-all form="bulk" aria-label="Select all offline agents in the list" title="Select all offline agents in the list"></th><?= $th('agent', 'Agent') . $th('address', 'Address') . $th('monit', 'Monit') . $th('services', 'Reported services', 'num')
+  <thead><tr><th class="col-check"><input type="checkbox" data-bulk-all form="bulk" aria-label="Select all agents in the list" title="Select all agents in the list"></th><?= $th('agent', 'Agent') . $th('address', 'Address') . $th('monit', 'Monit') . $th('services', 'Reported services', 'num')
     . $th('checks', 'Bmon checks', 'num') . $th('update', 'Auto-update') . $th('seen', 'Last report') ?></tr></thead>
   <tbody>
   <?php foreach ($agents as $a):
       $c = $counts[(int) $a['id']] ?? null; ?>
     <tr class="<?= $a['offline_since'] !== null ? 'row-off' : '' ?>">
       <td class="col-check">
-        <?php if ($a['offline_since'] !== null): ?>
-          <input type="checkbox" name="ids[]" value="<?= e($a['id']) ?>" form="bulk" data-bulk-item aria-label="Select <?= e($a['hostname']) ?>">
-        <?php else: ?>
-          <input type="checkbox" disabled title="Still reporting: only offline agents can be deleted" aria-label="<?= e($a['hostname']) ?> is still reporting">
-        <?php endif ?>
+        <input type="checkbox" name="ids[]" value="<?= e($a['id']) ?>" form="bulk" data-bulk-item<?= $a['offline_since'] !== null ? ' data-offline' : '' ?> aria-label="Select <?= e($a['hostname']) ?>">
       </td>
       <td>
         <?php if ($a['offline_since'] !== null): ?><span class="dot dot-off" title="Offline"></span><?php else: ?><span class="dot dot-ok" title="Active"></span><?php endif ?>
@@ -65,7 +62,10 @@ $th = static fn (string $key, string $label, string $class = ''): string
         <div class="muted small"><?= e($os && $os['pretty'] !== '' ? $os['pretty'] . ' · ' . $a['os_release'] : trim($a['os_name'] . ' ' . $a['os_release'])) ?></div>
       </td>
       <td class="mono"><?= e($a['remote_addr']) ?></td>
-      <td><?= e($a['monit_version']) ?></td>
+      <td class="nowrap"><?= e($a['monit_version']) ?>
+        <?php [$ml, $mc] = \Bmon\Web\MonitUpdates::badge($monitUpdates[(int) $a['id']] ?? null);
+              if ($mc !== '' && ($mc !== 'badge-ok' || \Bmon\Web\MonitBinaries::compare((string) $a['monit_version'], $monitUpdates[(int) $a['id']]['target_version']) === 0)): ?>
+          <a class="badge <?= e($mc) ?>" href="<?= e(url('/agentconf/' . $a['id'] . '#monit')) ?>"><?= e($ml) ?></a><?php endif ?></td>
       <td class="num"><?= e($a['services_total']) ?></td>
       <td class="num">
         <?php if (isset($unmanaged[(int) $a['id']])): ?><span class="badge badge-unmanaged" title="Checks written by hand on the host">Unmanaged</span>

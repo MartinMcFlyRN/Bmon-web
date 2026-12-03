@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <p class="crumbs"><a href="<?= e(url('/agentconf')) ?>">Agent</a> /</p>
-    <h1>Installer</h1>
+    <h1>Monit Installer</h1>
   </div>
   <a class="btn btn-primary" href="<?= e(url('/agentconf/installer/new')) ?>">Add package</a>
 </div>

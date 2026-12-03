@@ -222,19 +222,24 @@ document.querySelectorAll('.ports-box').forEach((box) => {
   sync();
 });
 
-// Bulk selection in a list: <form data-bulk> with a [data-bulk-submit] button and a [data-bulk-count];
+// Bulk selection in a list: <form data-bulk> with [data-bulk-submit] buttons, each with a [data-bulk-count];
 // checkboxes [data-bulk-item] (and a [data-bulk-all] that selects them all) belong to it via form="…".
+// A button with data-bulk-only="offline" counts (and is enabled by) only the items with data-offline.
 // data-confirm-template="… {n} …" asks for confirmation with the number selected.
 document.querySelectorAll('form[data-bulk]').forEach((form) => {
   const items = () => Array.from(document.querySelectorAll('[data-bulk-item][form="' + form.id + '"]'));
   const all = document.querySelector('[data-bulk-all][form="' + form.id + '"]');
-  const submit = form.querySelector('[data-bulk-submit]');
-  const count = form.querySelector('[data-bulk-count]');
   const sync = () => {
     const list = items();
-    const n = list.filter((c) => c.checked).length;
-    if (submit) submit.disabled = n === 0;
-    if (count) count.textContent = '(' + n + ')';
+    const checked = list.filter((c) => c.checked);
+    const n = checked.length;
+    form.querySelectorAll('[data-bulk-submit]').forEach((b) => {
+      const only = b.dataset.bulkOnly;
+      const k = only ? checked.filter((c) => c.dataset[only] !== undefined).length : n;
+      b.disabled = k === 0;
+      const count = b.querySelector('[data-bulk-count]');
+      if (count) count.textContent = '(' + k + ')';
+    });
     if (form.dataset.confirmTemplate) form.dataset.confirm = form.dataset.confirmTemplate.replace('{n}', String(n));
     if (all) {
       all.disabled = list.length === 0;

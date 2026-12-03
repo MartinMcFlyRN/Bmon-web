@@ -178,7 +178,7 @@ class AgentConfController
         });
 
         return [
-            'agents' => $agents, 'counts' => $counts, 'updates' => $updates, 'all' => $all, 'unmanaged' => AgentUnmanaged::all(),
+            'agents' => $agents, 'counts' => $counts, 'updates' => $updates, 'all' => $all, 'unmanaged' => AgentUnmanaged::all(), 'monitUpdates' => \Bmon\Web\MonitUpdates::overview(),
             'q' => $q, 'sort' => $sort, 'dir' => $dir, 'adv' => $adv, 'advFields' => $advFields,
         ];
     }
@@ -237,6 +237,8 @@ class AgentConfController
             'ports' => \Bmon\Web\AgentPorts::get($id),
             'inventory' => \Bmon\Web\Inventory::forHost($id), 'allItems' => \Bmon\Web\Inventory::all(),
             'unmanaged' => $unmanaged,
+            'monitJob' => \Bmon\Web\MonitUpdates::get($host),
+            'monitArch' => \Bmon\Web\MonitBinaries::agentArch($host, OsInfo::parse((string) (Db::one('SELECT ' . OsInfo::sql('h') . ' AS o FROM ' . Db::collector('hosts') . ' h WHERE h.id = ?', [$id])['o'] ?? ''))),
         ]);
     }
 
@@ -578,6 +580,128 @@ class AgentConfController
         return array_slice($ids, 0, 500);
     }
 
+    /** The selected agents with what the Monit update page needs (architecture, script, binaries). */
+    private function monitCandidates(array $ids): array
+    {
+        $byArch = \Bmon\Web\MonitBinaries::byArch();
+        $rows = [];
+        foreach ($ids as $id) {
+            $host = Db::host($id);
+            if ($host === null) {
+                continue;
+            }
+            $os = OsInfo::parse((string) (Db::one('SELECT ' . OsInfo::sql('h') . ' AS o FROM ' . Db::collector('hosts') . ' h WHERE h.id = ?', [$id])['o'] ?? ''));
+            $arch = \Bmon\Web\MonitBinaries::agentArch($host, $os);
+            $state = AgentUpdate::state($id);
+            $bins = $byArch[$arch] ?? [];
+            $newer = array_values(array_filter($bins, static fn ($b) => \Bmon\Web\MonitBinaries::compare($b['version'], (string) $host['monit_version']) > 0));
+            $problem = match (true) {
+                $arch === '' => 'Architecture unknown (Monit does not report it and there is no OS information check).',
+                !$bins => "No Monit version for $arch: add one in Agent → Monit versions.",
+                $state === null || $state['last_poll_at'] === null => 'The Bmon auto-update check has never contacted Bmon: it carries the update.',
+                !\Bmon\Web\MonitUpdates::scriptCapable($state) => 'Its auto-update script is older than Bmon-web 0.35.0: deploy the agent once to give it the new one.',
+                default => null,
+            };
+            $rows[] = [
+                'host' => $host, 'arch' => $arch, 'bins' => $bins, 'default' => $newer[0]['id'] ?? null, 'problem' => $problem,
+                'state' => $state, 'job' => \Bmon\Web\MonitUpdates::get($host), 'unmanaged' => AgentUnmanaged::is($id),
+            ];
+        }
+        usort($rows, static fn ($a, $b) => strcasecmp($a['host']['hostname'], $b['host']['hostname']));
+        return $rows;
+    }
+
+    /** GET /agentconf/monit-update?ids[]=…: choose the Monit version for each selected agent. */
+    public function monitUpdateForm(): string
+    {
+        $ids = self::selectedIds($_GET);
+        if (!$ids) {
+            flash('error', 'Select the agents to update first.');
+            redirect('/agentconf');
+        }
+        return View::render('agentconf/monit_update', [
+            'title' => 'Update Monit', 'nav' => 'agentconf', 'rows' => $this->monitCandidates($ids),
+        ]);
+    }
+
+    /** POST /agentconf/monit-update: bin[hostId] = binary id ('' = leave it). Asks the agents to update. */
+    public function monitUpdate(): never
+    {
+        $choice = is_array($_POST['bin'] ?? null) ? $_POST['bin'] : [];
+        $ids = array_values(array_filter(array_map('intval', array_keys($choice)), static fn ($v) => $v > 0));
+        $user = (string) Auth::user()['username'];
+        $asked = $now = $skipped = [];
+        foreach ($this->monitCandidates(array_slice($ids, 0, 500)) as $r) {
+            $id = (int) $r['host']['id'];
+            $binId = (int) ($choice[$id] ?? 0);
+            $bin = null;
+            foreach ($r['bins'] as $b) {
+                if ((int) $b['id'] === $binId) {
+                    $bin = $b;
+                }
+            }
+            if ($binId === 0) {
+                continue;
+            }
+            if ($bin === null || $r['problem'] !== null) {
+                $skipped[] = $r['host']['hostname'];
+                continue;
+            }
+            \Bmon\Web\MonitUpdates::request($r['host'], $bin, $user);
+            $asked[] = "{$r['host']['hostname']} → {$bin['version']}";
+            Audit::log('agentconf.monit_update', "{$r['host']['hostname']} (id $id): Monit {$r['host']['monit_version']} → {$bin['version']} {$bin['arch']}");
+            if ($this->kickUpdate($r['host'])) {
+                $now[] = $r['host']['hostname'];
+            }
+        }
+        if ($asked) {
+            flash('success', 'Monit update asked for ' . count($asked) . ' agent' . (count($asked) === 1 ? '' : 's') . ': ' . implode(', ', $asked) . '. '
+                . (count($now) === count($asked) ? 'They start at once.' : count($now) . ' start at once, the others at their next auto-update run.')
+                . ' Each agent checks the binary, keeps the old one and goes back to it if the new Monit does not start.');
+        }
+        if ($skipped) {
+            flash('error', 'Not updated (see the reason on the update page): ' . implode(', ', $skipped) . '.');
+        }
+        if (!$asked && !$skipped) {
+            flash('info', 'No version chosen: nothing to do.');
+        }
+        redirect('/agentconf');
+    }
+
+    /** POST /agentconf/{id}/monit-update/cancel: cancels a Monit update not yet taken by the agent. */
+    public function monitUpdateCancel(int $id): never
+    {
+        $host = $this->hostRow($id);
+        if (\Bmon\Web\MonitUpdates::cancel($id)) {
+            Audit::log('agentconf.monit_update_cancel', "{$host['hostname']} (id $id)");
+            flash('success', 'Monit update cancelled.');
+        } else {
+            flash('error', 'The agent already took the update: it cannot be cancelled any more.');
+        }
+        redirect("/agentconf/$id#monit");
+    }
+
+    /** Runs the auto-update check of an agent at once ("start" via Monit httpd); false if it cannot be reached. */
+    private function kickUpdate(array $host): bool
+    {
+        $service = AgentUpdate::updateService($host) ?? $this->reportedUpdateService((int) $host['id']);
+        if ($service === null || $host['offline_since'] !== null || !MonitClient::available($host)) {
+            return false;
+        }
+        return MonitClient::action($host, $service, 'start')['ok'];
+    }
+
+    /** Name of the auto-update service among those Monit reports (unmanaged agents have no prepared check). */
+    private function reportedUpdateService(int $id): ?string
+    {
+        foreach ($this->reported($id) as $r) {
+            if ((int) $r['type'] === 7 && preg_match('/(^|[-_])bmon[-_]?update$/i', $r['name'])) {
+                return $r['name'];
+            }
+        }
+        return null;
+    }
+
     /** GET /agentconf/delete?ids[]=…: the agents selected in the list, to confirm their deletion. */
     public function deleteConfirm(): string
     {
@@ -659,6 +783,16 @@ class AgentConfController
             ? 'Scan requested: the result opens below in a few seconds.'
             : 'Scan requested, but the agent could not be contacted now: it runs it at its next auto-update run.');
         redirect("/agentconf/$id#ports-open");
+    }
+
+    /** GET /agentconf/{id}/monit-status: the Monit binary panel content (HTML fragment). */
+    public function monitStatus(int $id): string
+    {
+        $host = $this->hostRow($id);
+        header('Cache-Control: no-store');
+        $os = OsInfo::parse((string) (Db::one('SELECT ' . OsInfo::sql('h') . ' AS o FROM ' . Db::collector('hosts') . ' h WHERE h.id = ?', [$id])['o'] ?? ''));
+        return View::render('agentconf/_monit', ['host' => $host, 'monitJob' => \Bmon\Web\MonitUpdates::get($host),
+            'monitArch' => \Bmon\Web\MonitBinaries::agentArch($host, $os)], null);
     }
 
     /** GET /agentconf/{id}/ports-status: the Listening ports panel content (HTML fragment). */
