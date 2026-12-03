@@ -605,6 +605,7 @@ class AgentConfController
             $rows[] = [
                 'host' => $host, 'arch' => $arch, 'bins' => $bins, 'default' => $newer[0]['id'] ?? null, 'problem' => $problem,
                 'state' => $state, 'job' => \Bmon\Web\MonitUpdates::get($host), 'unmanaged' => AgentUnmanaged::is($id),
+                'target' => \Bmon\Web\MonitUpdates::targetPath($id),
             ];
         }
         usort($rows, static fn ($a, $b) => strcasecmp($a['host']['hostname'], $b['host']['hostname']));

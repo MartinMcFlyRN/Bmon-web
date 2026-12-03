@@ -555,3 +555,4 @@ button.seg:last-child { border-right: 0; }
 .monit-msg { max-height: 220px; overflow: auto; margin: 8px 0 0; }
 #monit .form-actions { margin-top: 12px; }
 #monit .form-actions form { display: inline-flex; margin: 0; }
+.monit-target { margin: 0 0 14px; }

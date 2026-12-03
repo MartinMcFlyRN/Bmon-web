@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.1 — 2026-12-03
+
+No migrations. **Deploy the agents again** to give them the updated auto-update script.
+
+- Monit update: the new binary is written at the `--monit` path of the auto-update check (Configuration → *Monit binary on the agents*, e.g. `/usr/local/monit/bin/monit`), also when that path is a symlink, and Monit restarts with it. Everything stays in that directory: the download being checked (`.bmon-monit.new`), the previous binary (`monit.previous`), the restart helper and the failure note (`.bmon-monit-*`); nothing in `/var/lib/bmon-update` or `/tmp`
+- Update Monit page: column *Installed as* with the path of each agent
+
 ## 0.35.0 — 2026-12-03
 
 **Run `bin/bmon-web migrate` after upgrading** (tables `monit_binaries`, `agent_monit_updates`, column `agent_update_state.caps`), then **deploy each agent once** to give it the new auto-update script.

@@ -556,7 +556,7 @@ Uploading the same version and architecture again replaces the binary.
 To update agents, select them in **Agent → Manage** and press **Update Monit**
 (or *Update Monit…* in the **Monit binary** panel of an agent). The next page
 lists the agents with their architecture (from Monit's report or the OS
-information check) and current version, and preselects the newest uploaded
+information check), current version and the path the binary is written to, and preselects the newest uploaded
 version above it; agents without a binary for their architecture, or whose
 auto-update script is too old, are shown with the reason. The update goes
 through the Bmon auto-update check, started at once via Monit httpd (or at
@@ -568,9 +568,13 @@ its next run):
 2. the new binary must run (`monit -V` says the expected version: a wrong
    architecture or missing libraries stop here) and accept the configuration
    (`monit -t`);
-3. the current binary (the real file behind `--monit`) is kept in
-   `/var/lib/bmon-update/monit.previous`, replaced atomically, and Monit
-   restarts (systemd, or quit and start), detached;
+3. the binary is written at the `--monit` path of the auto-update check
+   (Configuration → *Monit binary on the agents*, e.g.
+   `/usr/local/monit/bin/monit`): downloaded and checked in that directory,
+   the current one kept next to it as `monit.previous`, then renamed over it;
+   Monit restarts with it (systemd, or quit and start with that binary),
+   detached; the restart helper and the failure note stay in that directory
+   too (`.bmon-monit-*`);
 4. if the new Monit does not answer `monit summary` within a minute, the old
    binary goes back and Monit restarts again; the next run reports it.
 

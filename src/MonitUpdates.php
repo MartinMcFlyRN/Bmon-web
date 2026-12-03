@@ -106,6 +106,20 @@ final class MonitUpdates
         };
     }
 
+    /**
+     * Where the agent writes the new binary: the --monit path of its Bmon auto-update check ('' = the
+     * monit found in its PATH; null = unknown, the check is not prepared in Bmon).
+     */
+    public static function targetPath(int $hostId): ?string
+    {
+        foreach (AgentChecks::forHost($hostId) as $c) {
+            if ($c['script_name'] === AgentUpdate::SCRIPT) {
+                return preg_match('/--monit\s+"?([^\s"]+)/', $c['config'], $m) ? $m[1] : '';
+            }
+        }
+        return null;
+    }
+
     /** Whether the auto-update script of the agent takes Monit updates (it says so in its requests). */
     public static function scriptCapable(?array $state): bool
     {
