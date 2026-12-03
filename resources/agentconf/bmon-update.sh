@@ -173,12 +173,29 @@ conf_context() {
     grep -o '^/[^:]*:[0-9]\{1,\}:' "$1" 2>/dev/null | awk '!seen[$0]++' | head -n 3 | while IFS= read -r ref; do
         f=${ref%:*:}; l=${ref%:}; l=${l##*:}
         [ -f "$f" ] || continue
+        n=$(wc -l < "$f" | tr -d ' ')
+        if [ "$l" -gt "$n" ]; then
+            # past the end of the file: the statement is in the next included file (the error names
+            # the last line read before it); show the start of the files that follow in the directory
+            nf=$(ls -1 "$(dirname "$f")" 2>/dev/null | LC_ALL=C sort | awk -v b="$(basename "$f")" 'p { print; exit } $0 == b { p = 1 }')
+            echo; echo "--- $f has $n lines: line $l is after its end, the problem is in the next included file"
+            if [ -n "$nf" ] && [ -f "$(dirname "$f")/$nf" ]; then
+                f="$(dirname "$f")/$nf"; echo "--- start of $f:"
+                awk '{ printf "  %5d  %s\n", NR, $0 } NR >= 25 { exit }' "$f" | conf_mask
+            else   # the last included file: what follows is in monitrc, after the include
+                echo "--- it is the last file of its directory: $RC after the include of it:"
+                awk -v d="$(dirname "$f")" 'p && n < 25 { printf "  %5d  %s\n", NR, $0; n++ } !p && /^[[:space:]]*include[[:space:]]/ && index($0, d) { p = 1; printf "  %5d  %s\n", NR, $0 }' "$RC" | conf_mask
+            fi
+            continue
+        fi
         echo; echo "--- $f, around line $l:"
-        awk -v a=$((l - 3)) -v b=$((l + 1)) -v l="$l" 'NR >= a && NR <= b { printf "%s%5d  %s\n", (NR == l ? ">" : " "), NR, $0 }' "$f" \
-            | sed -e 's/\(allow[[:space:]]\{1,\}[A-Za-z0-9._-]\{1,\}:\)"[^"]*"/\1"******"/' \
+        awk -v a=$((l - 3)) -v b=$((l + 1)) -v l="$l" 'NR >= a && NR <= b { printf "%s%5d  %s\n", (NR == l ? ">" : " "), NR, $0 }' "$f" | conf_mask
+    done
+}
+conf_mask() {
+    sed -e 's/\(allow[[:space:]]\{1,\}[A-Za-z0-9._-]\{1,\}:\)"[^"]*"/\1"******"/' \
                   -e 's/\(allow[[:space:]]\{1,\}[A-Za-z0-9._-]\{1,\}:\)[^"[:space:]]\{1,\}/\1******/' \
                   -e 's#\(://[^:/@[:space:]]\{1,\}:\)[^@[:space:]]\{1,\}@#\1******@#'
-    done
 }
 
 # --- Monit update (task "monit") -----------------------------------------------------

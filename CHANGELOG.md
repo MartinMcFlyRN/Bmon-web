@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.5 — 2026-12-03
+
+No migrations. **Deploy the agents again** to give them the updated auto-update script.
+
+- `monit -t` messages: when the error names a line after the end of a file (Monit read past it into the next included file), the message says so and shows the start of the next file of that directory or, for the last one, the lines of monitrc after its `include`
+
 ## 0.35.4 — 2026-12-03
 
 No migrations. **Deploy the agents again** to give them the updated auto-update script.
