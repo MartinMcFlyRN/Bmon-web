@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.3 — 2026-12-03
+
+No migrations. Existing checks are not changed: edit them (or create them again) to get the new lines.
+
+- Templates ready for **Monit 6.1**, which verifies the TLS certificate of every outgoing connection and fails with "hostname mismatch" when the test address (127.0.0.1, an IP) is not the name in the certificate:
+  - port tests over TLS now write `with ssl options {verify: disable|enable}` explicitly, so they behave the same on every Monit version
+  - *Any service (PID file)* and *TCP port*: new field **TLS certificate** (do not verify / verify; default: do not verify on 127.0.0.1, verify for remote hosts)
+  - new protocols for port tests: POP3S, SMTPS and TLS (TCP connect with TLS)
+  - **Dovecot**: optional IMAPS (default 993), POP3 and POP3S ports, tested on 127.0.0.1 without verifying the certificate
+  - **Postfix**: optional SMTPS port
+
 ## 0.35.2 — 2026-12-03
 
 No migrations. **Deploy the agents again** to give them the fixed auto-update script.

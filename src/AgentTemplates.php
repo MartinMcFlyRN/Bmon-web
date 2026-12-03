@@ -43,7 +43,26 @@ final class AgentTemplates
         '' => '— none (TCP connect only) —', 'http' => 'HTTP', 'https' => 'HTTPS', 'ssh' => 'SSH',
         'smtp' => 'SMTP', 'imap' => 'IMAP', 'imaps' => 'IMAPS', 'pop' => 'POP3', 'mysql' => 'MySQL',
         'pgsql' => 'PostgreSQL', 'redis' => 'Redis', 'memcache' => 'Memcache', 'dns' => 'DNS', 'ftp' => 'FTP',
+        'pops' => 'POP3S (POP3 over TLS)', 'smtps' => 'SMTPS (SMTP over TLS)', 'tls' => 'TLS (TCP connect with TLS only)',
     ];
+
+    /** Protocols tested over TLS: they get "with ssl options {verify: …}" (see tls_verify). */
+    private const TLS_PROTOCOLS = ['https' => 'protocol https', 'imaps' => 'protocol imaps', 'pops' => 'protocol pop',
+        'smtps' => 'protocol smtp', 'tls' => 'type tcp'];
+
+    /**
+     * Whether Monit checks the TLS certificate of a port test. Monit 6.1 verifies it by default and fails
+     * when the address tested (127.0.0.1, an IP) is not the name in the certificate: the choice is
+     * written explicitly, so that the check behaves the same on every Monit version.
+     */
+    private static function tlsField(string $default): array
+    {
+        return ['key' => 'tls_verify', 'label' => 'TLS certificate', 'default' => $default, 'type' => 'select',
+            'options' => ['disable' => 'Do not verify (test address is 127.0.0.1, localhost or an IP)',
+                'enable' => 'Verify (the test address must be the name in the certificate)'],
+            'required' => true,
+            'help' => 'Only for the TLS protocols (HTTPS, IMAPS, POP3S, SMTPS, TLS). Monit 6.1 and later verify the certificate by default.'];
+    }
 
     /** @return array<string,array> key => template */
     public static function all(): array
@@ -274,14 +293,21 @@ final class AgentTemplates
                 'sshd', '/run/sshd.pid', 'ssh',
                 "    if failed host 127.0.0.1 port {{port}} protocol ssh for 2 cycles then restart\n",
                 [$port('22')]),
-            'postfix' => self::service('Postfix', 'Mail server: restarted if it stops or does not answer SMTP.',
+            'postfix' => self::service('Postfix', 'Mail server: restarted if it stops or does not answer SMTP (and SMTPS, if a port is given).',
                 'postfix', '/var/spool/postfix/pid/master.pid', 'postfix',
-                "    if failed host 127.0.0.1 port {{port}} protocol smtp for 2 cycles then restart\n",
-                [$port('25')]),
-            'dovecot' => self::service('Dovecot', 'IMAP/POP3 server: restarted if it stops or does not answer IMAP.',
+                "    if failed host 127.0.0.1 port {{port}} protocol smtp for 2 cycles then restart\n"
+                . "    ?smtps_port if failed host 127.0.0.1 port {{smtps_port}} protocol smtp with ssl options {verify: disable} for 2 cycles then restart\n",
+                [$port('25'), self::f('smtps_port', 'SMTPS port (TLS)', '', self::PORT, 'e.g. 465; leave empty for no test. Tested on 127.0.0.1 without verifying the certificate (its name is not 127.0.0.1).', false, 'A port number (1-65535).')]),
+            'dovecot' => self::service('Dovecot', 'IMAP/POP3 server: restarted if it stops or does not answer IMAP, IMAPS, POP3 or POP3S (each port is optional but IMAP).',
                 'dovecot', '/run/dovecot/master.pid', 'dovecot',
-                "    if failed host 127.0.0.1 port {{port}} protocol imap for 2 cycles then restart\n",
-                [$port('143')]),
+                "    if failed host 127.0.0.1 port {{port}} protocol imap for 2 cycles then restart\n"
+                . "    ?imaps_port if failed host 127.0.0.1 port {{imaps_port}} protocol imaps with ssl options {verify: disable} for 2 cycles then restart\n"
+                . "    ?pop_port if failed host 127.0.0.1 port {{pop_port}} protocol pop for 2 cycles then restart\n"
+                . "    ?pops_port if failed host 127.0.0.1 port {{pops_port}} protocol pop with ssl options {verify: disable} for 2 cycles then restart\n",
+                [$port('143'),
+                    self::f('imaps_port', 'IMAPS port (TLS)', '993', self::PORT, 'Leave empty for no test. TLS ports are tested on 127.0.0.1 without verifying the certificate (its name is not 127.0.0.1).', false, 'A port number (1-65535).'),
+                    self::f('pop_port', 'POP3 port', '', self::PORT, 'e.g. 110; leave empty for no test.', false, 'A port number (1-65535).'),
+                    self::f('pops_port', 'POP3S port (TLS)', '', self::PORT, 'e.g. 995; leave empty for no test.', false, 'A port number (1-65535).')]),
             'redis' => self::service('Redis', 'Redis server: restarted if it stops or does not answer the Redis protocol.',
                 'redis', '/run/redis/redis-server.pid', 'redis-server',
                 "    if failed host 127.0.0.1 port {{port}} protocol redis for 2 cycles then restart\n",
@@ -319,6 +345,7 @@ final class AgentTemplates
                     $port('', false) + ['help' => 'Leave empty for no port test.'],
                     ['key' => 'protocol', 'label' => 'Protocol of the port test', 'default' => '', 'type' => 'select',
                         'options' => self::PROTOCOLS, 'required' => false, 'help' => ''],
+                    self::tlsField('disable'),
                     self::f('cpu', 'Restart if CPU above (%)', '', self::PERCENT, 'Leave empty for no limit.', false, 'A percentage (1-100).'),
                     self::f('memory', 'Alert if memory above (MB)', '', self::INT, 'Leave empty for no limit.', false, 'A whole number of MB.'),
                 ],
@@ -384,6 +411,7 @@ final class AgentTemplates
                     $port('443'),
                     ['key' => 'protocol', 'label' => 'Protocol', 'default' => '', 'type' => 'select',
                         'options' => self::PROTOCOLS, 'required' => false, 'help' => ''],
+                    self::tlsField('enable'),
                 ],
                 'body' => "check host {{name}} with address {{address}}\n"
                     . "    if failed port {{port}} {{protocol_clause}}with timeout 10 seconds for 2 cycles then alert\n",
@@ -553,7 +581,13 @@ final class AgentTemplates
     public static function derive(string $key, array $values): array
     {
         if (isset($values['protocol'])) {
-            $values['protocol_clause'] = $values['protocol'] !== '' ? 'protocol ' . $values['protocol'] . ' ' : 'type tcp ';
+            $p = $values['protocol'];
+            if (isset(self::TLS_PROTOCOLS[$p])) {
+                $verify = ($values['tls_verify'] ?? 'disable') === 'enable' ? 'enable' : 'disable';
+                $values['protocol_clause'] = self::TLS_PROTOCOLS[$p] . " with ssl options {verify: $verify} ";
+            } else {
+                $values['protocol_clause'] = $p !== '' ? 'protocol ' . $p . ' ' : 'type tcp ';
+            }
         }
         // "every N cycles" is deprecated by newer Monit: cron style, in minutes, as an
         // explicit list ("*/N" is not understood by Monit 5.33 and older)
