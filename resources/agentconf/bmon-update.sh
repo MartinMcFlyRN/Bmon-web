@@ -21,8 +21,9 @@
 # "monit" installs another Monit binary (Agent → Manage → Update Monit) at the
 # --monit path, and restarts Monit with it: it is signed like the zip, must run
 # here ("monit -V") and accept the configuration ("monit -t"); the old binary
-# is kept next to it (<monit>.previous) and put back if the new Monit does not
-# answer within a minute after the restart. Its temporary files stay in that
+# is kept next to it (<monit>.previous) and put back if the new Monit daemon is
+# not running 30 seconds after the restart (watched as a process, not through
+# httpd, which often does not allow localhost). Its temporary files stay in that
 # directory too.
 #
 # Needs: sh, curl, unzip, openssl, od. The password never appears on a command
@@ -214,27 +215,71 @@ monit_update() {
     # restart detached (Monit kills its children when it stops), watch it, put the old binary back if needed
     SYSD=no
     command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet monit 2>/dev/null && SYSD=yes
+    PIDF=$(cat "$RC" "$CONF"/* 2>/dev/null | sed -n 's/^[[:space:]]*set[[:space:]]\{1,\}pidfile[[:space:]]\{1,\}"\{0,1\}\([^"[:space:]]*\).*/\1/p' | tail -n 1)
     q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
     {
         echo '#!/bin/sh'
         echo 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
-        echo "BIN=$(q "$REAL") RC=$(q "$RC") MDIR=$(q "$MDIR") SYSD=$SYSD NEWV=$(q "$MVER") OLDV=$(q "$OLDV")"
+        echo "BIN=$(q "$REAL") RC=$(q "$RC") MDIR=$(q "$MDIR") SYSD=$SYSD NEWV=$(q "$MVER") OLDV=$(q "$OLDV") PIDF=$(q "$PIDF")"
         cat <<'HELPER'
-restart() {
-    if [ "$SYSD" = yes ]; then systemctl restart monit
-    else "$BIN" -c "$RC" quit >/dev/null 2>&1; i=0
-        while [ $i -lt 20 ] && "$BIN" -c "$RC" summary >/dev/null 2>&1; do sleep 1; i=$((i + 1)); done
-        "$BIN" -c "$RC" >/dev/null 2>&1
-    fi
+# Monit's own httpd is not used to tell whether it runs: the command line ("monit summary")
+# needs "allow localhost", which the Bmon configuration usually does not have. The daemon is
+# watched as a process instead: the one of the pid file, or any process running this binary.
+LOG="$MDIR/.bmon-monit-restart.log"
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
+BINREAL=$(readlink -f "$BIN" 2>/dev/null || echo "$BIN")
+daemon_pid() {
+    for f in $PIDF /var/run/monit.pid /run/monit.pid "$HOME/.monit.pid"; do   # "set pidfile", else the defaults
+        [ -s "$f" ] || continue
+        p=$(tr -cd '0-9' < "$f")
+        [ -n "$p" ] && kill -0 "$p" 2>/dev/null && [ "$(cat "/proc/$p/comm" 2>/dev/null)" = monit ] && { echo "$p"; return; }
+    done
+    for d in /proc/[0-9]*; do
+        e=$(readlink "$d/exe" 2>/dev/null) || continue
+        case $e in "$BINREAL"|"$BINREAL (deleted)") echo "${d#/proc/}"; return ;; esac
+    done
 }
-answers() { i=0; while [ $i -lt 12 ]; do sleep 5; "$BIN" -c "$RC" summary >/dev/null 2>&1 && return 0; i=$((i + 1)); done; return 1; }
+restart() {
+    if [ "$SYSD" = yes ]; then
+        log "systemctl restart monit"; systemctl restart monit >> "$LOG" 2>&1
+        return
+    fi
+    old=$(daemon_pid)
+    log "stopping Monit (pid ${old:-none})"
+    "$BIN" -c "$RC" quit >> "$LOG" 2>&1 || { [ -n "$old" ] && kill "$old" 2>/dev/null; }
+    i=0
+    while [ -n "$old" ] && kill -0 "$old" 2>/dev/null && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
+    if [ -n "$old" ] && kill -0 "$old" 2>/dev/null; then log "pid $old still running after 30 s: killed"; kill -9 "$old" 2>/dev/null; sleep 1; fi
+    log "starting $BIN -c $RC"
+    "$BIN" -c "$RC" >> "$LOG" 2>&1
+}
+running() {    # the daemon runs this binary and is still running 30 s later
+    i=0 p=''
+    while [ $i -lt 30 ]; do
+        sleep 1; i=$((i + 1))
+        if [ "$SYSD" = yes ]; then
+            systemctl is-active --quiet monit && p=$(systemctl show -p MainPID --value monit 2>/dev/null) && [ "${p:-0}" != 0 ] && break
+        else
+            p=$(daemon_pid); [ -n "$p" ] && [ "$(readlink "/proc/$p/exe" 2>/dev/null)" = "$BINREAL" ] && break
+        fi
+        p=''
+    done
+    [ -n "$p" ] || { log "no Monit daemon running $BINREAL"; return 1; }
+    log "Monit running, pid $p ($(readlink "/proc/$p/exe" 2>/dev/null))"
+    sleep 30
+    kill -0 "$p" 2>/dev/null || { log "pid $p stopped within 30 s"; return 1; }
+    log "pid $p still running after 30 s: ok"
+}
+: > "$LOG"
+log "Monit $OLDV -> $NEWV"
 sleep 2
 restart
-if ! answers; then
+if ! running; then
+    log "putting Monit $OLDV back"
     cp -p "$BIN.previous" "$BIN.bmon-old" && mv -f "$BIN.bmon-old" "$BIN"
     restart
-    if answers; then r="Monit $OLDV restored and running"; else r="Monit $OLDV restored, but it does not answer either"; fi
-    echo "Monit $NEWV did not answer within a minute after the restart: $r." > "$MDIR/.bmon-monit-failed"
+    if running; then r="Monit $OLDV restored and running"; else r="Monit $OLDV restored, but it is not running either: start it by hand"; fi
+    { echo "Monit $NEWV did not stay running after the restart: $r."; echo; echo "Restart log ($LOG):"; cat "$LOG"; } > "$MDIR/.bmon-monit-failed"
     echo "$NEWV" > "$MDIR/.bmon-monit-failed.version"
 fi
 rm -f "$0"

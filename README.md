@@ -575,8 +575,12 @@ its next run):
    Monit restarts with it (systemd, or quit and start with that binary),
    detached; the restart helper and the failure note stay in that directory
    too (`.bmon-monit-*`);
-4. if the new Monit does not answer `monit summary` within a minute, the old
-   binary goes back and Monit restarts again; the next run reports it.
+4. if the new Monit daemon is not running that binary 30 seconds after the
+   restart (watched as a process through its pid file or `/proc`, not
+   through httpd, which usually does not allow localhost), the old binary
+   goes back and Monit restarts again; the next run reports it with the
+   restart log (`.bmon-monit-restart.log` next to the binary). After a roll
+   back `monit` and `monit.previous` are the same (old) binary.
 
 The **Monit binary** panel of the agent page and the Monit column of the list
 follow the update: *waiting*, *downloading*, *restarting*, *updated to …*

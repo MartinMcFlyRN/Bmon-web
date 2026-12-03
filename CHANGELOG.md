@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.2 — 2026-12-03
+
+No migrations. **Deploy the agents again** to give them the fixed auto-update script.
+
+- Fix: after a Monit update, the restart was judged with `monit summary`, which talks to Monit httpd from localhost: with the usual Bmon configuration (httpd allows Bmon-web, not localhost) it always failed, so every update was rolled back, and the quit/start of Monit could overlap. Now the daemon is watched as a process (pid file of `set pidfile` or the defaults, else the process running the binary): Monit is stopped and waited for (killed after 30 s), started with the new binary, and must still be running it 30 seconds later
+- The restart writes a log next to the binary (`.bmon-monit-restart.log`); after a roll back the failure message sent to Bmon-web includes it
+
 ## 0.35.1 — 2026-12-03
 
 No migrations. **Deploy the agents again** to give them the updated auto-update script.
