@@ -612,6 +612,86 @@ class AgentConfController
         return $rows;
     }
 
+    /** GET /agentconf/deploy?ids[]=…: the selected agents, to deploy their configuration together. */
+    public function deployManyForm(): string
+    {
+        $ids = self::selectedIds($_GET);
+        if (!$ids) {
+            flash('error', 'Select the agents to deploy first.');
+            redirect('/agentconf');
+        }
+        $rows = [];
+        foreach ($ids as $id) {
+            $host = Db::host($id);
+            if ($host === null) {
+                continue;
+            }
+            $problem = match (true) {
+                AgentUnmanaged::is($id) => 'Unmanaged: its checks are written by hand.',
+                (bool) AgentRequired::missing($id) => 'Required checks missing: ' . AgentRequired::labels(AgentRequired::missing($id)) . '.',
+                !AgentChecks::enabledSet($id) => 'No enabled checks.',
+                default => null,
+            };
+            $rows[] = ['host' => $host, 'problem' => $problem, 'state' => AgentUpdate::state($id)];
+        }
+        usort($rows, static fn ($a, $b) => strcasecmp($a['host']['hostname'], $b['host']['hostname']));
+        return View::render('agentconf/deploy_many', ['title' => 'Deploy configuration', 'nav' => 'agentconf', 'rows' => $rows]);
+    }
+
+    /** POST /agentconf/deploy: publishes the configuration of the selected agents and starts their auto-update check. */
+    public function deployMany(): never
+    {
+        @set_time_limit(300);
+        $by = (string) Auth::user()['username'];
+        $sent = $later = $same = $failed = [];
+        $kicks = 0;
+        foreach (self::selectedIds($_POST) as $id) {
+            $host = Db::host($id);
+            if ($host === null || AgentUnmanaged::is($id) || AgentRequired::missing($id) || !AgentChecks::enabledSet($id)) {
+                continue;
+            }
+            $r = AgentUpdate::publish($host, $by);
+            if (!$r['ok'] && empty($r['unchanged'])) {
+                $failed[] = "{$host['hostname']}: {$r['error']}";
+                continue;
+            }
+            $release = $r['release'] ?? AgentUpdate::latest($id);
+            $short = substr((string) ($release['version'] ?? ''), 0, 12);
+            if ($r['ok']) {
+                Audit::log('agentconf.publish', "{$host['hostname']} (id $id) version $short ({$release['checks']} checks, bulk)");
+            }
+            $state = AgentUpdate::state($id);
+            if ($release !== null && $state !== null && $state['installed_version'] === $release['version']) {
+                $same[] = $host['hostname'];
+                continue;
+            }
+            // contact at most 25 agents now (each can take seconds); the others install at their next run
+            if ($kicks < 25 && $this->kickUpdate($host)) {
+                $kicks++;
+                $sent[] = $host['hostname'];
+                Audit::log('agentconf.deploy', "{$host['hostname']} (id $id) version $short, started (bulk)");
+            } else {
+                $later[] = $host['hostname'];
+            }
+        }
+        if ($sent) {
+            flash('success', count($sent) . ' agent' . (count($sent) === 1 ? '' : 's') . ' deployed now: ' . implode(', ', $sent) . '.');
+        }
+        if ($later) {
+            flash('info', count($later) . ' agent' . (count($later) === 1 ? '' : 's') . ' get the new version at their next auto-update run: ' . implode(', ', $later) . '.');
+        }
+        if ($same) {
+            flash('info', count($same) . ' agent' . (count($same) === 1 ? ' already runs' : 's already run') . ' the current version: ' . implode(', ', $same) . '.');
+        }
+        if ($failed) {
+            flash('error', 'Not deployed: ' . implode(' · ', $failed));
+        }
+        if (!$sent && !$later && !$same && !$failed) {
+            flash('info', 'None of the selected agents can be deployed.');
+        }
+        redirect('/agentconf');
+    }
+
     /** GET /agentconf/monit-update?ids[]=…: choose the Monit version for each selected agent. */
     public function monitUpdateForm(): string
     {

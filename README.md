@@ -282,6 +282,14 @@ the agents, to install on each node with all its checks ready.
   **Kernel**, **Inventory** (item name), **Check** (a check prepared in Bmon or
   a service reported by Monit) and **Monit version**. Each field matches part
   of the text, and every filled field must match.
+- **Deploy configuration** (several agents): select them in the Manage list
+  and press *Deploy configuration*; each is published as with *Deploy
+  configuration to host* (unmanaged agents and agents missing required checks
+  are skipped); up to 25 are started at once, the others install the new
+  version at their next auto-update run.
+- When Bmon-web cannot be reached (network error, HTTP 502/503/504) the
+  auto-update check ends with status 0, so its Monit does not alert: the agent
+  page shows the last contact instead.
 - **Unmanaged agents**: *Unmanage* on the agent page leaves the checks of
   that agent to files written by hand on the host. Bmon then hides and refuses
   everything that prepares or deploys checks (Add check, groups, zip, Deploy),

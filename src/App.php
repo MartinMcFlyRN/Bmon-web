@@ -88,6 +88,8 @@ final class App
         $r->post('/agentconf/groups/{id}/checks/{checkId}/delete', [GroupChecksController::class, 'delete'], 'admin');
         $r->post('/agentconf/groups/{id}/checks/delete', [GroupChecksController::class, 'deleteChecks'], 'admin');
         $r->get('/agentconf/export', [AgentConfController::class, 'export'], 'admin');
+        $r->get('/agentconf/deploy', [AgentConfController::class, 'deployManyForm'], 'admin');
+        $r->post('/agentconf/deploy', [AgentConfController::class, 'deployMany'], 'admin');
         $r->get('/agentconf/monit-update', [AgentConfController::class, 'monitUpdateForm'], 'admin');
         $r->post('/agentconf/monit-update', [AgentConfController::class, 'monitUpdate'], 'admin');
         $r->post('/agentconf/{id}/monit-update/cancel', [AgentConfController::class, 'monitUpdateCancel'], 'admin');

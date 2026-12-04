@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.36.0 — 2026-12-04
+
+No migrations. **Deploy the agents** to give them the new auto-update script (the new bulk deploy does it in one go).
+
+- Auto-update check: when Bmon-web cannot be reached (network error or timeout, HTTP 502/503/504) the script ends with status 0 and says it will try again, instead of failing: an outage of Bmon-web or of its network no longer makes every agent alert at once. The last contact of each agent stays on its page in Bmon-web. Other errors (signature, refused version, Monit update failures) still fail the check
+- Agent list: **Deploy configuration (N)** on the selected agents, with a page listing them (unmanaged agents and agents missing required checks are skipped with the reason); up to 25 agents are started at once through Monit httpd, the others install at their next auto-update run
+
 ## 0.35.5 — 2026-12-03
 
 No migrations. **Deploy the agents again** to give them the updated auto-update script.

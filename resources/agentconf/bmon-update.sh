@@ -16,6 +16,9 @@
 # 4. reports the result to Bmon-web and reloads Monit (restarts it when the
 #    "set httpd" settings changed, e.g. a new certificate).
 #
+# When Bmon-web cannot be reached (network, or HTTP 502/503/504) the script ends with status 0,
+# so Monit does not alert from every agent at once: Bmon-web shows the last contact of each agent.
+#
 # Bmon-web can also ask for one-off tasks (header X-Bmon-Tasks): "ports" sends
 # the listening TCP/UDP sockets (ss -tulpn, or netstat -tulpn) to Bmon-web;
 # "monit" installs another Monit binary (Agent → Manage → Update Monit) at the
@@ -374,7 +377,10 @@ esac
 case $CODE in
     204) echo "up to date (version $(echo "$HAVE" | cut -c1-12))"; exit 0 ;;
     200) ;;
-    000) fail "cannot reach $URL: $(cat "$TMP/curl.err")" ;;
+    # Bmon-web unreachable or down: not an error of this host (the agent page of Bmon-web shows
+    # the last contact), so the check stays ok instead of alerting from every agent at once
+    000) echo "bmon-update: cannot reach $URL ($(head -c 200 "$TMP/curl.err")): will try again at the next run"; exit 0 ;;
+    502|503|504) echo "bmon-update: $URL answered $CODE (Bmon-web unavailable): will try again at the next run"; exit 0 ;;
     *) fail "Bmon-web answered $CODE: $(head -c 300 "$TMP/zip")" ;;
 esac
 

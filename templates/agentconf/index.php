@@ -40,10 +40,11 @@ $th = static fn (string $key, string $label, string $class = ''): string
   <div class="card muted"><?= $q !== '' || $advActive ? 'No agents match the search.' : 'No ' . ($all ? '' : 'active ') . 'agents.' ?></div>
 <?php else: ?>
 <form method="get" action="<?= e(url('/agentconf/monit-update')) ?>" id="bulk" class="bulk-bar" data-bulk>
+  <button type="submit" class="btn" formaction="<?= e(url('/agentconf/deploy')) ?>" data-bulk-submit disabled>Deploy configuration <span data-bulk-count>(0)</span></button>
   <button type="submit" class="btn" data-bulk-submit disabled>Update Monit <span data-bulk-count>(0)</span></button>
   <button type="submit" class="btn btn-danger" formaction="<?= e(url('/agentconf/delete')) ?>" data-bulk-submit data-bulk-only="offline" disabled
           title="Only offline agents are deleted: an agent still reporting would come back at its next report">Delete offline agents <span data-bulk-count>(0)</span></button>
-  <span class="muted small">Select agents to update their Monit binary (Agent → Monit versions) or to delete the offline ones.</span>
+  <span class="muted small">Select agents to deploy their configuration, update their Monit binary or delete the offline ones.</span>
 </form>
 <table class="table">
   <thead><tr><th class="col-check"><input type="checkbox" data-bulk-all form="bulk" aria-label="Select all agents in the list" title="Select all agents in the list"></th><?= $th('agent', 'Agent') . $th('address', 'Address') . $th('monit', 'Monit') . $th('services', 'Reported services', 'num')
