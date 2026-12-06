@@ -26,7 +26,7 @@ final class DashboardController
         ];
         try {
             $limit = self::LIST_LIMIT + 1;  // one extra row tells whether the list was cut
-            $vars['stats'] = Overview::stats();
+            $vars['stats'] = Overview::stats() + Overview::unmonitored();
             $vars['offlineHosts'] = Overview::offlineHosts($limit);
             $vars['failingHosts'] = Overview::failingHosts($limit);
             $vars['failingServices'] = Overview::failingServices($limit);

@@ -144,6 +144,11 @@ form .btn { margin-top: 16px; }
 .dot-ok { background: var(--ok); }
 .dot-fail { background: var(--fail); }
 .dot-off { background: var(--off); }
+.dot-unmon { background: #c9a227; }
+.count-unmon { color: #8a6d0b; }
+.seg-unmonitored .seg-count { background: #fbf3d9; color: #8a6d0b; }
+.tile-breakdown a { color: inherit; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.tile-breakdown a:hover { text-decoration-color: currentColor; }
 .dot-unknown { background: transparent; box-shadow: inset 0 0 0 2px var(--off); }
 .monit-check { display: flex; align-items: center; gap: 8px; }
 .monit-check-label.fail { color: var(--fail); font-weight: 600; }

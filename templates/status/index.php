@@ -31,7 +31,7 @@ $bar = static function (float|int|string|null $v): string {
 
 <div class="toolbar">
   <nav class="segmented" aria-label="Filter by state">
-    <?php foreach (['all' => 'All', 'ok' => 'OK', 'failing' => 'Failing', 'offline' => 'Offline'] as $key => $label): ?>
+    <?php foreach (['all' => 'All', 'ok' => 'OK', 'failing' => 'Failing', 'unmonitored' => 'Unmonitored', 'offline' => 'Offline'] as $key => $label): ?>
       <a href="<?= e(url('/status') . query_with(['filter' => $key === 'all' ? null : $key, 'page' => null])) ?>"
          class="seg seg-<?= e($key) ?><?= $filter === $key ? ' active' : '' ?>"<?= $filter === $key ? ' aria-current="page"' : '' ?>>
         <?= e($label) ?> <span class="seg-count"><?= e($counts[$key]) ?></span>
@@ -99,6 +99,7 @@ $bar = static function (float|int|string|null $v): string {
       </td>
       <td class="nowrap num">
         <?php if ((int) $h['services_failed'] > 0 && !$offline): ?><span class="count-fail"><?= e($h['services_failed']) ?></span> / <?php endif ?><?= e($h['services_total']) ?>
+        <?php if ((int) $h['services_unmonitored'] > 0 && !$offline): ?><div class="small count-unmon"><?= e($h['services_unmonitored']) ?> unmonitored</div><?php endif ?>
       </td>
       <td class="nowrap<?= $offline ? '' : ' muted' ?>" title="<?= e(fmt_dt($h['last_seen'], 'Y-m-d H:i:s')) ?>">
         <?= e(since($h['last_seen'])) ?> ago

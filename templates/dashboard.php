@@ -22,7 +22,8 @@ $more = static function (array $rows, int $total) use ($limit): string {
 <?php else: ?>
   <?php
     $hostsOk = (int) $stats['hosts'] - (int) $stats['hosts_offline'] - (int) $stats['hosts_failing'];
-    $servicesOk = (int) $stats['services'] - (int) $stats['services_failed'];
+    $servicesOk = max(0, (int) $stats['services'] - (int) $stats['services_failed'] - (int) $stats['unmonitored_ok']);
+    $statusLink = static fn (string $filter): string => url('/status') . '?' . http_build_query(['filter' => $filter]);
   ?>
   <div class="dash-cols">
     <div class="dash-col">
@@ -82,10 +83,12 @@ $more = static function (array $rows, int $total) use ($limit): string {
         <h2>Services</h2>
         <p class="tile-value"><?= e($stats['services']) ?></p>
         <ul class="tile-breakdown">
-          <li><span class="dot dot-ok"></span><?= e($servicesOk) ?> OK</li>
-          <li><span class="dot dot-fail"></span><?= e($stats['services_failed']) ?> failing</li>
+          <li><span class="dot dot-ok"></span><a href="<?= e($statusLink('ok')) ?>" title="Status: hosts without failing services"><?= e($servicesOk) ?> OK</a></li>
+          <li><span class="dot dot-fail"></span><a href="<?= e($statusLink('failing')) ?>" title="Status: hosts with failing services"><?= e($stats['services_failed']) ?> failing</a></li>
+          <li><span class="dot dot-unmon"></span><a href="<?= e($statusLink('unmonitored')) ?>" title="Status: hosts with services Monit does not monitor"><?= e($stats['unmonitored']) ?> unmonitored</a><?php $uf = (int) $stats['unmonitored'] - (int) $stats['unmonitored_ok'];
+            if ($uf > 0): ?> <span class="muted">(<?= e($uf) ?> also counted as failing)</span><?php endif ?></li>
           <?php if ((int) $stats['services_offline'] > 0): ?>
-            <li><span class="dot dot-off"></span><?= e($stats['services_offline']) ?> on offline hosts (not counted)</li>
+            <li><span class="dot dot-off"></span><a href="<?= e($statusLink('offline')) ?>" title="Status: offline hosts"><?= e($stats['services_offline']) ?> on offline hosts</a> <span class="muted">(not counted)</span></li>
           <?php endif ?>
         </ul>
       </section>

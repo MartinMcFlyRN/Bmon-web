@@ -26,6 +26,21 @@ final class Overview
         ) ?? [];
     }
 
+    /**
+     * Services of online hosts that Monit does not monitor (monitor = 0): all of them, and those that
+     * are not failing (the failing ones are already counted as failing).
+     * @return array{unmonitored:int, unmonitored_ok:int}
+     */
+    public static function unmonitored(): array
+    {
+        $r = Db::one(
+            'SELECT COUNT(*) AS unmonitored, COALESCE(SUM(s.status = 0), 0) AS unmonitored_ok
+               FROM ' . Db::collector('services') . ' s JOIN ' . Db::collector('hosts') . ' h ON h.id = s.host_id
+              WHERE h.offline_since IS NULL AND s.monitor = 0'
+        ) ?? [];
+        return ['unmonitored' => (int) ($r['unmonitored'] ?? 0), 'unmonitored_ok' => (int) ($r['unmonitored_ok'] ?? 0)];
+    }
+
     public static function offlineHosts(int $limit): array
     {
         return Db::all(

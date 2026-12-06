@@ -32,7 +32,7 @@ final class StatusController
         'report'   => 'h.last_seen',
     ];
 
-    private const FILTERS = ['all', 'ok', 'failing', 'offline'];
+    private const FILTERS = ['all', 'ok', 'failing', 'unmonitored', 'offline'];
 
     public function index(): string
     {
@@ -68,7 +68,8 @@ final class StatusController
                 "SELECT COUNT(*) AS `all`,
                         COALESCE(SUM(h.offline_since IS NULL AND h.services_failed = 0), 0) AS ok,
                         COALESCE(SUM(h.offline_since IS NULL AND h.services_failed > 0), 0) AS failing,
-                        COALESCE(SUM(h.offline_since IS NOT NULL), 0) AS offline
+                        COALESCE(SUM(h.offline_since IS NOT NULL), 0) AS offline,
+                        COALESCE(SUM(h.offline_since IS NULL AND EXISTS (SELECT 1 FROM $s u WHERE u.host_id = h.id AND u.monitor = 0)), 0) AS unmonitored
                    FROM $h h " . Db::hostMetaJoin() . " $searchWhere",
                 $params
             );
@@ -77,6 +78,7 @@ final class StatusController
                 'ok' => 'h.offline_since IS NULL AND h.services_failed = 0',
                 'failing' => 'h.offline_since IS NULL AND h.services_failed > 0',
                 'offline' => 'h.offline_since IS NOT NULL',
+                'unmonitored' => "h.offline_since IS NULL AND EXISTS (SELECT 1 FROM $s u WHERE u.host_id = h.id AND u.monitor = 0)",
                 default => '1 = 1',
             };
             $whereSql = 'WHERE ' . implode(' AND ', $where);
@@ -99,6 +101,7 @@ final class StatusController
             $vars['hosts'] = Db::all(
                 'SELECT h.id, ' . Db::hostName() . " AS hostname, h.hostname AS monit_hostname, h.remote_addr, h.monit_version, h.os_name, h.os_release,
                         h.cpu_count, h.memory_kb, h.services_total, h.services_failed,
+                        (SELECT COUNT(*) FROM $s u WHERE u.host_id = h.id AND u.monitor = 0) AS services_unmonitored,
                         h.last_seen, h.offline_since, h.poll_interval,
                         " . OsInfo::sql() . " AS os_info,
                         CASE WHEN h.offline_since IS NOT NULL THEN 2 WHEN h.services_failed > 0 THEN 1 ELSE 0 END AS state,

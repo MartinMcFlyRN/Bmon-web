@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.37.0 — 2026-12-06
+
+No migrations.
+
+- Dashboard → Services: new line **unmonitored** (services of online hosts that Monit does not monitor; the ones also failing are counted as failing and noted); OK no longer counts them. Every line (OK, failing, unmonitored, on offline hosts) links to Status filtered by that state
+- Status: new filter **Unmonitored** (online hosts with at least one service not monitored); the Services column shows how many of a host's services are unmonitored
+
 ## 0.36.0 — 2026-12-04
 
 No migrations. **Deploy the agents** to give them the new auto-update script (the new bulk deploy does it in one go).
