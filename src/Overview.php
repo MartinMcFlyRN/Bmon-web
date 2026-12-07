@@ -71,9 +71,12 @@ final class Overview
             'SELECT h.id AS host_id, ' . Db::hostName() . " AS hostname, h.remote_addr, s.name, s.type, s.status, s.status_changed_at,
                     (SELECT e.message FROM $events e
                       WHERE e.host_id = s.host_id AND e.service = s.name AND e.state = 1
-                      ORDER BY e.collected_at DESC LIMIT 1) AS message
+                      ORDER BY e.collected_at DESC LIMIT 1) AS message,
+                    sm.host_id IS NOT NULL AS muted, sm.until AS mute_until
                FROM " . Db::collector('services') . ' s
                JOIN ' . Db::collector('hosts') . ' h ON h.id = s.host_id ' . Db::hostMetaJoin() . '
+               LEFT JOIN service_mutes sm ON sm.host_id = s.host_id AND sm.service = s.name
+                     AND (sm.until IS NULL OR sm.until > UTC_TIMESTAMP(3))
               WHERE s.status <> 0 AND h.offline_since IS NULL
               ORDER BY hostname, s.name
               LIMIT ' . max(1, $limit)

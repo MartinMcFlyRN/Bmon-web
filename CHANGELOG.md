@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.38.2 — 2026-12-07
+
+No migrations.
+
+- Dashboard → Failing services: 🔕 next to the services whose notifications are off (the tooltip says until when)
+
 ## 0.38.1 — 2026-12-07
 
 No migrations.

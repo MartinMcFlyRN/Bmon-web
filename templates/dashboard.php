@@ -105,6 +105,8 @@ $more = static function (array $rows, int $total) use ($limit): string {
               <td class="nowrap"><a class="strong" href="<?= e(url('/status/' . $s['host_id'])) ?>"><?= e($s['hostname']) ?></a></td>
               <td>
                 <?= e($s['name']) ?>
+                <?php if ((int) $s['muted']): ?><span class="mute-icon" role="img" aria-label="Notifications off"
+                  title="Notifications off <?= e(\Bmon\Web\ServiceMutes::label(['until' => $s['mute_until']])) ?>">🔕</span><?php endif ?>
                 <span class="muted small"><?= e(Monit::serviceType((int) $s['type'])) ?></span>
               </td>
               <td class="cell-trunc">

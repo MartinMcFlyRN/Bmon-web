@@ -567,3 +567,4 @@ button.seg:last-child { border-right: 0; }
 .muted-badge { display: inline-block; margin-top: 4px; font-size: 12px; padding: 1px 6px; border-radius: 3px; background: #eef0f3; color: #4a5563; white-space: nowrap; }
 .muted-badge::before { content: "🔕 "; }
 .muted-link { font-size: 14px; margin-left: 12px; align-self: center; }
+.mute-icon { font-size: 13px; margin: 0 2px; cursor: help; }
