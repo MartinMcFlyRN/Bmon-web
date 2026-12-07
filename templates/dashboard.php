@@ -87,6 +87,7 @@ $more = static function (array $rows, int $total) use ($limit): string {
           <li><span class="dot dot-fail"></span><a href="<?= e($statusLink('failing')) ?>" title="Status: hosts with failing services"><?= e($stats['services_failed']) ?> failing</a></li>
           <li><span class="dot dot-unmon"></span><a href="<?= e($statusLink('unmonitored')) ?>" title="Status: hosts with services Monit does not monitor"><?= e($stats['unmonitored']) ?> unmonitored</a><?php $uf = (int) $stats['unmonitored'] - (int) $stats['unmonitored_ok'];
             if ($uf > 0): ?> <span class="muted">(<?= e($uf) ?> also counted as failing)</span><?php endif ?></li>
+          <li><span class="dot dot-mute"></span><a href="<?= e(url('/status/muted')) ?>" title="Services whose Slack notifications are muted"><?= e($stats['muted']) ?> with notifications off</a> <span class="muted">(also counted above)</span></li>
           <?php if ((int) $stats['services_offline'] > 0): ?>
             <li><span class="dot dot-off"></span><a href="<?= e($statusLink('offline')) ?>" title="Status: offline hosts"><?= e($stats['services_offline']) ?> on offline hosts</a> <span class="muted">(not counted)</span></li>
           <?php endif ?>

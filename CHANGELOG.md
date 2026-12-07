@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.38.1 — 2026-12-07
+
+No migrations.
+
+- Dashboard → Services: line *N with notifications off* (services muted with No notify), linking to Status → Muted services
+
 ## 0.38.0 — 2026-12-07
 
 **Run `bin/bmon-web migrate` after upgrading** (table `service_mutes`). Needs **Bmon-collector 0.9.0** with `BMON_MUTES_TABLE=<database of Bmon-web>.service_mutes` and `GRANT SELECT ON <database of Bmon-web>.service_mutes TO <collector user>`.

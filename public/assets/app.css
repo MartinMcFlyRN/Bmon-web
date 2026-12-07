@@ -145,6 +145,7 @@ form .btn { margin-top: 16px; }
 .dot-fail { background: var(--fail); }
 .dot-off { background: var(--off); }
 .dot-unmon { background: #c9a227; }
+.dot-mute { background: transparent; box-shadow: inset 0 0 0 2px #7a8699; }
 .count-unmon { color: #8a6d0b; }
 .seg-unmonitored .seg-count { background: #fbf3d9; color: #8a6d0b; }
 .tile-breakdown a { color: inherit; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
