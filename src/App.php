@@ -32,6 +32,8 @@ final class App
         $r->get('/', [DashboardController::class, 'index']);
 
         $r->get('/status', [StatusController::class, 'index']);
+        $r->get('/status/muted', [StatusController::class, 'muted']);
+        $r->post('/status/muted/unmute', [StatusController::class, 'unmuteFromList'], 'admin');
         $r->get('/status/{id}', [StatusController::class, 'host']);
         $r->get('/status/{id}/monit-check', [StatusController::class, 'monitCheck']);
         $r->post('/status/{id}/action', [StatusController::class, 'action'], 'admin');

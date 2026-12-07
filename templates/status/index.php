@@ -38,6 +38,9 @@ $bar = static function (float|int|string|null $v): string {
       </a>
     <?php endforeach ?>
   </nav>
+  <?php if (!empty($mutedCount)): ?>
+    <a class="muted-link" href="<?= e(url('/status/muted')) ?>"><?= e($mutedCount) ?> service<?= $mutedCount === 1 ? '' : 's' ?> with notifications off</a>
+  <?php endif ?>
   <form method="get" action="<?= e(url('/status')) ?>" class="search" role="search">
     <?php foreach (['filter', 'sort', 'dir'] as $keep): if (!empty($_GET[$keep]) && is_string($_GET[$keep])): ?>
       <input type="hidden" name="<?= e($keep) ?>" value="<?= e($_GET[$keep]) ?>">

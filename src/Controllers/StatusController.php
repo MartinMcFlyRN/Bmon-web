@@ -13,6 +13,7 @@ use Bmon\Web\Inventory;
 use Bmon\Web\Audit;
 use Bmon\Web\MonitClient;
 use Bmon\Web\OsInfo;
+use Bmon\Web\ServiceMutes;
 use Bmon\Web\Monit;
 use Bmon\Web\View;
 
@@ -123,6 +124,11 @@ final class StatusController
             error_log('bmon-web: collector database: ' . $e->getMessage());
             $vars['collectorError'] = 'The collector database is not reachable.';
         }
+        try {
+            $vars['mutedCount'] = ServiceMutes::count();
+        } catch (\PDOException $e) {
+            $vars['mutedCount'] = 0;
+        }
         return View::render('status/index', $vars);
     }
 
@@ -171,6 +177,8 @@ final class StatusController
             'osInfo' => OsInfo::fromServices($services),
             'canEdit' => Auth::isAdmin(),
             'canAct' => Auth::isAdmin() && MonitClient::available($host) && $host['offline_since'] === null,
+            'canMute' => Auth::isAdmin(),
+            'mutes' => ServiceMutes::forHost($id),
             'actionsNote' => self::actionsNote($host),
         ]);
     }
@@ -227,6 +235,10 @@ final class StatusController
         }
 
         $exists = Db::value('SELECT COUNT(*) FROM ' . Db::collector('services') . ' WHERE host_id = ? AND name = ?', [$id, $service]);
+        // notifications: handled here, nothing is sent to Monit (also for offline hosts)
+        if ($exists && (str_starts_with($action, 'mute-') || $action === 'unmute')) {
+            $this->muteAction($host, $service, $action, $back);
+        }
         if (!$exists || !array_key_exists($action, MonitClient::ACTIONS)) {
             flash('error', 'Choose a service and an action.');
             redirect($back);
@@ -249,6 +261,47 @@ final class StatusController
             flash('error', "$label of “{$service}” failed: {$res['message']}");
         }
         redirect($back);
+    }
+
+    /** "No notify for …" / "Notify again" on a service. */
+    private function muteAction(array $host, string $service, string $action, string $back): never
+    {
+        $id = (int) $host['id'];
+        if ($action === 'unmute') {
+            ServiceMutes::unmute($id, $service);
+            Audit::log('service.notify', "{$host['hostname']} (id $id) / $service: notifications enabled again");
+            flash('success', "Notifications of “{$service}” on {$host['hostname']} are enabled again.");
+            redirect($back);
+        }
+        $duration = substr($action, 5);
+        if (!array_key_exists($duration, ServiceMutes::DURATIONS)) {
+            flash('error', 'Choose a service and an action.');
+            redirect($back);
+        }
+        $m = ['until' => ServiceMutes::mute($id, $service, $duration, (string) Auth::user()['username'])];
+        Audit::log('service.mute', "{$host['hostname']} (id $id) / $service: no notifications " . ServiceMutes::label($m));
+        flash('success', "No notifications for “{$service}” on {$host['hostname']} " . ServiceMutes::label($m)
+            . '. Its events are still recorded here; a failure that starts while muted is not notified, nor is its recovery.');
+        redirect($back);
+    }
+
+    /** GET /status/muted: the services whose notifications are muted. */
+    public function muted(): string
+    {
+        return View::render('status/muted', ['title' => 'Muted services', 'nav' => 'status', 'mutes' => ServiceMutes::all()]);
+    }
+
+    /** POST /status/muted/unmute: host_id + service. */
+    public function unmuteFromList(): never
+    {
+        $id = (int) ($_POST['host_id'] ?? 0);
+        $service = is_string($_POST['service'] ?? null) ? $_POST['service'] : '';
+        $host = Db::host($id);
+        if ($host !== null && ServiceMutes::unmute($id, $service)) {
+            Audit::log('service.notify', "{$host['hostname']} (id $id) / $service: notifications enabled again");
+            flash('success', "Notifications of “{$service}” on {$host['hostname']} are enabled again.");
+        }
+        redirect('/status/muted');
     }
 
     /** Why actions are not available on this host (null = they are). */

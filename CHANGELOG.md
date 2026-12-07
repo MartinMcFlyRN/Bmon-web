@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.38.0 — 2026-12-07
+
+**Run `bin/bmon-web migrate` after upgrading** (table `service_mutes`). Needs **Bmon-collector 0.9.0** with `BMON_MUTES_TABLE=<database of Bmon-web>.service_mutes` and `GRANT SELECT ON <database of Bmon-web>.service_mutes TO <collector user>`.
+
+- **No notify** on services: in the Action menu of each service (Status → host), *No notify for 1 hour / 4 hours / 24 hours / 7 days / until enabled again* and *Notify again*. It needs no Monit httpd and works on offline hosts too. A muted service shows "No notify until …" under its status
+- Status: link *N services with notifications off* to the new page **Muted services** (Status → muted), with *Notify again*
+- The collector sends no "service failed" for a muted service, nor the "service OK" of a failure it did not send; a failure notified before the mute still gets its recovery. Events are recorded and shown as usual
+- Audit log: `service.mute`, `service.notify`; deleting a host removes its mutes
+
 ## 0.37.0 — 2026-12-06
 
 No migrations.

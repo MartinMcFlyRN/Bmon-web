@@ -1,7 +1,8 @@
 <?php
 /** @var array $host @var array $services @var array $groups @var array $events @var string $sort @var string $dir
  * @var array|null $osInfo
- * @var array $inventory @var bool $canEdit @var bool $canAct @var string|null $actionsNote */
+ * @var array $inventory @var bool $canEdit @var bool $canAct @var string|null $actionsNote
+ * @var bool $canMute @var array $mutes */
 use Bmon\Web\MonitClient;
 use Bmon\Web\Monit;
 
@@ -187,7 +188,7 @@ $th = static fn (string $key, string $label, string $class = ''): string
       <?= $th('type', 'Type / details') ?>
       <?= $th('since', 'Since') ?>
       <?= $th('checked', 'Checked') ?>
-      <?php if ($canAct): ?><th>Action</th><?php endif ?>
+      <?php if ($canAct || $canMute): ?><th>Action</th><?php endif ?>
     </tr></thead>
     <tbody>
     <?php foreach ($services as $s):
@@ -196,6 +197,9 @@ $th = static fn (string $key, string $label, string $class = ''): string
         $raw = Monit::flatten($s['data']); ?>
       <tr class="<?= $offline ? 'row-off' : '' ?>">
         <td class="svc-status"><span class="status status-<?= e($cls) ?>"><?= e($label) ?></span>
+          <?php if (isset($mutes[$s['name']])): $mu = $mutes[$s['name']]; ?>
+            <div class="muted-badge" title="Muted by <?= e($mu['muted_by']) ?> on <?= e(fmt_dt($mu['muted_at'])) ?>">No notify <?= e(\Bmon\Web\ServiceMutes::label($mu)) ?></div>
+          <?php endif ?>
           <?php if ((int) $s['pending_action'] > 0): ?>
             <div class="muted small">pending: <?= e(Monit::ACTIONS[(int) $s['pending_action']] ?? $s['pending_action']) ?></div>
           <?php endif ?>
@@ -225,22 +229,34 @@ $th = static fn (string $key, string $label, string $class = ''): string
         </td>
         <td class="nowrap" title="<?= e(fmt_dt($s['status_changed_at'], 'Y-m-d H:i:s')) ?>"><?= e(since($s['status_changed_at'])) ?></td>
         <td class="nowrap muted" title="<?= e(fmt_dt($s['collected_at'], 'Y-m-d H:i:s')) ?>"><?= e(since($s['collected_at'])) ?> ago</td>
-        <?php if ($canAct): ?>
+        <?php if ($canAct || $canMute): ?>
         <td class="nowrap">
           <form method="post" action="<?= e(url('/status/' . $host['id'] . '/action')) ?>" class="action-form"
-                data-confirm="Send the selected action to “<?= e($s['name']) ?>” on <?= e($host['hostname']) ?>?">
+                data-confirm="Run the selected action on “<?= e($s['name']) ?>” of <?= e($host['hostname']) ?>?">
             <?= csrf_field() ?>
             <input type="hidden" name="service" value="<?= e($s['name']) ?>">
             <input type="hidden" name="sort" value="<?= e($sort) ?>">
             <input type="hidden" name="dir" value="<?= e($dir) ?>">
             <select name="action" required aria-label="Action for <?= e($s['name']) ?>">
               <option value="">Action…</option>
+              <?php if ($canAct): ?>
+              <optgroup label="Monit">
               <?php foreach (MonitClient::ACTIONS as $value => $name):
                   // offer only the monitoring toggle that changes something
                   if ($value === 'monitor' && (int) $s['monitor'] !== 0) continue;
                   if ($value === 'unmonitor' && (int) $s['monitor'] === 0) continue; ?>
                 <option value="<?= e($value) ?>"><?= e($name) ?></option>
               <?php endforeach ?>
+              </optgroup>
+              <?php endif ?>
+              <?php if ($canMute): ?>
+              <optgroup label="Notifications">
+                <?php if (isset($mutes[$s['name']])): ?><option value="unmute">Notify again</option><?php endif ?>
+                <?php foreach (\Bmon\Web\ServiceMutes::DURATIONS as $value => [$name]): ?>
+                  <option value="mute-<?= e($value) ?>"><?= e($name) ?></option>
+                <?php endforeach ?>
+              </optgroup>
+              <?php endif ?>
             </select>
             <button type="submit" class="btn btn-sm">Run</button>
           </form>
