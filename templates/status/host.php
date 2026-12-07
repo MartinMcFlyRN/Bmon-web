@@ -86,7 +86,10 @@ $th = static fn (string $key, string $label, string $class = ''): string
       <?php if ($host['monit_hostname'] !== $host['hostname']): ?>
         <dt>Name in Monit</dt><dd class="mono"><?= e($host['monit_hostname']) ?></dd>
       <?php endif ?>
-      <dt>Address</dt><dd class="mono"><?= e($host['remote_addr'] ?: '—') ?></dd>
+      <dt>Address</dt><dd class="mono"><?= e($host['remote_addr'] ?: '—') ?><?php if ($host['remote_addr'] !== ''): ?>
+        <button type="button" class="copy-icon" data-copy-text="<?= e($host['remote_addr']) ?>" title="Copy the address" aria-label="Copy the address"><svg
+          class="ic-copy" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg
+          class="ic-done" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><?php endif ?></dd>
       <?php if ($osInfo !== null): ?>
         <dt>OS</dt><dd class="os-row"><?= \Bmon\Web\OsInfo::icon($osInfo, 'md') ?><span class="strong"><?= e($osInfo['pretty']) ?></span>
           <?php if ($osInfo['codename'] !== '' && !str_contains(strtolower($osInfo['pretty']), strtolower($osInfo['codename']))): ?><span class="muted">(<?= e($osInfo['codename']) ?>)</span><?php endif ?></dd>

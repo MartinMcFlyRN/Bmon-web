@@ -70,7 +70,27 @@ document.addEventListener('click', (ev) => {
     }
     return;
   }
-  // Copy buttons: <button data-copy="element-id">
+  // Copy buttons: <button data-copy="element-id"> copies the value of a field;
+  // <button class="copy-icon" data-copy-text="…"> copies that text (feedback: a check mark for 1.5 s)
+  const copyText = ev.target.closest('[data-copy-text]');
+  if (copyText) {
+    const text = copyText.dataset.copyText;
+    const done = () => {
+      copyText.classList.add('copied');
+      copyText.setAttribute('aria-label', 'Copied');
+      setTimeout(() => { copyText.classList.remove('copied'); copyText.setAttribute('aria-label', copyText.title); }, 1500);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done, () => {});
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { if (document.execCommand('copy')) done(); } catch (e) { /* nothing copied */ }
+      ta.remove();
+    }
+    return;
+  }
   const copy = ev.target.closest('[data-copy]');
   if (copy) {
     const field = document.getElementById(copy.dataset.copy);

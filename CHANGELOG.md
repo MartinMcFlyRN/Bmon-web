@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.39.1 — 2026-12-07
+
+No migrations.
+
+- Status → host → Host: copy icon next to the address; a click puts the IP in the clipboard (a check mark confirms it)
+
 ## 0.39.0 — 2026-12-07
 
 No migrations.

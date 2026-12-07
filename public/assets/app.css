@@ -625,3 +625,13 @@ button.seg:last-child { border-right: 0; }
   .tab-menu:hover .tab-menu-list { display: none; }
   .tab-menu.open .tab-menu-list, .tab-menu:focus-within .tab-menu-list { display: block; }
 }
+
+/* Copy icon (Status → host → Address) */
+.copy-icon { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; margin-left: 6px;
+  width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none;
+  color: var(--muted); cursor: pointer; }
+.copy-icon:hover, .copy-icon:focus-visible { color: var(--accent-dark); border-color: var(--border); background: #f3f6f4; }
+.copy-icon .ic-done { display: none; }
+.copy-icon.copied { color: var(--accent); }
+.copy-icon.copied .ic-copy { display: none; }
+.copy-icon.copied .ic-done { display: inline; }
