@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.39.0 — 2026-12-07
+
+No migrations.
+
+- **Phones** (screens up to 640 px wide):
+  - every table becomes a list of cards, one per row, with the column name before each value (no more sideways scrolling); applies to Dashboard, Status, host pages, Agent lists and pages, Inventory, templates, audit log, Monit versions
+  - Agent and Admin menus open under the bar at full width, by tap (no more accidental taps on the first item)
+  - filter buttons (All / OK / Failing / …), toolbars and page buttons wrap instead of leaving the screen; service details and the Action menu fit the width; the user name in the bar shows only the initial
+- Desktop and tablets unchanged
+
 ## 0.38.2 — 2026-12-07
 
 No migrations.

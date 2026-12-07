@@ -318,6 +318,30 @@ document.querySelectorAll('form[data-adv-search]').forEach((form) => {
   });
 });
 
+// Phones: tables become a list of cards (see app.css, max-width 640px); each cell gets the text of
+// its column header as data-label, shown before the value. Done again when a box is refreshed.
+const labelTables = (root) => {
+  root.querySelectorAll('table.table:not(.table-keep)').forEach((table) => {
+    const heads = Array.from(table.querySelectorAll(':scope > thead > tr:last-child > th'))
+      .map((th) => th.textContent.replace(/[▲▼↑↓]/g, '').replace(/\s+/g, ' ').trim());
+    if (!heads.length) return;
+    table.querySelectorAll(':scope > tbody > tr').forEach((tr) => {
+      let col = 0;
+      Array.from(tr.children).forEach((td) => {
+        const span = parseInt(td.getAttribute('colspan') || '1', 10);
+        if (!td.hasAttribute('data-label')) {
+          const label = span > 1 ? '' : (heads[col] || '');
+          td.setAttribute('data-label', label);
+          if (label.length > 13) td.setAttribute('data-label-long', '');   // two lines on a phone
+        }
+        col += span;
+      });
+    });
+  });
+};
+labelTables(document);
+document.addEventListener('bmon:refreshed', (ev) => labelTables(ev.target), true);
+
 // Editable rows (custom template fields): <tbody data-rows>, <template data-row-template>,
 // [data-add-row] adds one, [data-remove-row] removes its row.
 document.addEventListener('click', (ev) => {

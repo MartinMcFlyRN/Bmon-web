@@ -59,7 +59,7 @@ $tab = static fn (string $id): string => $nav === $id ? ' class="active" aria-cu
   <div class="usermenu">
     <a href="<?= e(url('/profile')) ?>"<?= $tab('profile') ?> title="My account">
       <span class="avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($user['full_name'] ?: $user['username'], 0, 1))) ?></span>
-      <?= e($user['username']) ?>
+      <span class="uname"><?= e($user['username']) ?></span>
     </a>
     <form method="post" action="<?= e(url('/logout')) ?>">
       <?= csrf_field() ?>
