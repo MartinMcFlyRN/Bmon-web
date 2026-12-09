@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.40.0 — 2026-12-09
+
+**Run `bin/bmon-web migrate` after upgrading** (tables `server_samples`, `server_samples_15m`), then **add the cron line** below.
+
+- Dashboard → **Monitoring server**: line charts of the server running Bmon-web: CPU usage, load average (with the number of CPUs), memory used, disk of `/` used (with its size); periods 6 hours, 24 hours, 7 days, 30 days; crosshair and value on hover or touch; a line with the current values (also GB free). Gaps where no sample was taken
+- New command `bin/bmon-web sample`, every minute from cron (`* * * * *  bmon-web  BMON_WEB_CONFIG=/etc/bmon-web/config.php php /opt/bmon-web/bin/bmon-web sample`): one small row per minute, kept 2 days; averages per 15 minutes kept 90 days. Each run takes a few tens of milliseconds
+- Charts drawn as SVG by Bmon-web itself: no library, nothing loaded from outside
+
 ## 0.39.1 — 2026-12-07
 
 No migrations.

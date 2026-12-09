@@ -269,6 +269,26 @@ periodic reports use cron, as the user that can read the config:
 Very long lists: Slack truncates messages over 40000 characters, so the list
 stops before that with "…and N more alerts" (a few hundred lines).
 
+## Monitoring server charts
+
+The dashboard shows the load of the server running Bmon-web (and usually the
+collector and MariaDB): CPU usage, load average (1 minute, with the number of
+CPUs as a dashed line), memory used and the disk of `/` (used, with its size),
+over 6 hours, 24 hours, 7 days or 30 days; hovering (or touching) a chart shows
+the time and value of a point. The data comes from `bin/bmon-web sample`, run
+every minute from cron:
+
+```
+# /etc/cron.d/bmon-web
+* * * * *  bmon-web  BMON_WEB_CONFIG=/etc/bmon-web/config.php php /opt/bmon-web/bin/bmon-web sample
+```
+
+Each run reads `/proc/stat`, `/proc/loadavg`, `/proc/meminfo` and the free space
+of `/` and writes one row (a few tens of milliseconds). One row per minute is
+kept for 2 days, one per 15 minutes (averages; the CPU maximum too) for 90 days:
+about 3000 + 8600 small rows. `sample --verbose` prints what it recorded. Until
+the first samples arrive, the dashboard shows the cron line to add.
+
 ## AgentConf
 
 The **AgentConf** menu (administrators only) prepares Monit configurations for

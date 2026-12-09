@@ -2,6 +2,7 @@
 /**
  * @var array|null $stats @var string|null $collectorError @var int $limit
  * @var array $offlineHosts @var array $failingHosts @var array $failingServices
+ * @var array|null $load @var string $loadRange
  */
 use Bmon\Web\Monit;
 
@@ -126,3 +127,5 @@ $more = static function (array $rows, int $total) use ($limit): string {
     </div>
   </div>
 <?php endif ?>
+
+<?= \Bmon\Web\View::render('_server_load', ['load' => $load, 'range' => $loadRange], null) ?>

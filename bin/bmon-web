@@ -15,6 +15,7 @@ use Bmon\Web\Audit;
 use Bmon\Web\Config;
 use Bmon\Web\Migrator;
 use Bmon\Web\Password;
+use Bmon\Web\ServerLoad;
 use Bmon\Web\SlackReport;
 use Bmon\Web\Users;
 
@@ -38,6 +39,8 @@ function usage(): never
                                            post the failing services of this moment to Slack
                                            (webhook from slack.webhook_url; --dry-run prints
                                            the message instead of sending it)
+      sample [--verbose]                   record the load of this server (CPU, load, memory,
+                                           disk of /) for the dashboard charts: cron, every minute
       version                              print the version
 
     Config file: \$BMON_WEB_CONFIG, /etc/bmon-web/config.php or config/config.php
@@ -155,6 +158,15 @@ try {
             foreach (Users::all() as $u) {
                 printf("%-5d %-24s %-6s %-8s %-10s %s\n", $u['id'], $u['username'], $u['role'],
                     $u['is_active'] ? 'yes' : 'no', $u['totp_enabled_at'] !== null ? 'set up' : 'not yet', $u['last_login_at'] ?? '-');
+            }
+            break;
+
+        case 'sample':
+            // load of this server for the dashboard charts: run every minute from cron
+            $r = ServerLoad::sample();
+            if (isset($opts['verbose'])) {
+                printf("%s UTC  cpu %s%%  load %.2f  mem %.1f%%  / %.1f of %.1f GB\n", $r['ts'], $r['cpu_pct'] ?? '-', $r['load1'],
+                    $r['mem_pct'], $r['disk_used'] / 1e9, $r['disk_total'] / 1e9);
             }
             break;
 

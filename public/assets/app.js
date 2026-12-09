@@ -362,6 +362,42 @@ const labelTables = (root) => {
 labelTables(document);
 document.addEventListener('bmon:refreshed', (ev) => labelTables(ev.target), true);
 
+// Line charts (dashboard, server load): crosshair and tooltip with the nearest point.
+document.querySelectorAll('.chart[data-chart]').forEach((box) => {
+  let pts;
+  let g;
+  try { pts = JSON.parse(box.dataset.chart); g = JSON.parse(box.dataset.geom); } catch (e) { return; }
+  const svg = box.querySelector('svg');
+  const tip = box.querySelector('.ch-tip');
+  const cross = svg.querySelector('.ch-cross');
+  const dot = svg.querySelector('.ch-dot');
+  const unit = box.dataset.unit || '';
+  const dec = parseInt(box.dataset.decimals || '1', 10);
+  const valid = pts.filter((p) => p[1] !== null);
+  if (!valid.length) return;
+  const fmtTime = (t) => new Date(t * 1000).toLocaleString(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const show = (clientX) => {
+    const r = svg.getBoundingClientRect();
+    const sx = (clientX - r.left) * (g.w / r.width);
+    const t = g.from + (Math.min(Math.max(sx, g.l), g.r) - g.l) / (g.r - g.l) * (g.to - g.from);
+    let best = valid[0];
+    valid.forEach((p) => { if (Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p; });
+    const x = g.l + (best[0] - g.from) / (g.to - g.from) * (g.r - g.l);
+    const v = Math.min(Math.max(best[1], g.min), g.max);
+    const y = g.b - (v - g.min) / (g.max - g.min) * (g.b - g.t);
+    cross.setAttribute('x1', x); cross.setAttribute('x2', x); dot.setAttribute('cx', x); dot.setAttribute('cy', y);
+    box.classList.add('hover');
+    tip.hidden = false;
+    tip.textContent = fmtTime(best[0]) + '  ·  ' + best[1].toFixed(dec) + unit;
+    const px = x / g.w * r.width;
+    tip.style.left = Math.min(Math.max(px - tip.offsetWidth / 2, 0), r.width - tip.offsetWidth) + 'px';
+  };
+  const hide = () => { box.classList.remove('hover'); tip.hidden = true; };
+  svg.addEventListener('pointermove', (ev) => show(ev.clientX));
+  svg.addEventListener('pointerdown', (ev) => show(ev.clientX));
+  svg.addEventListener('pointerleave', hide);
+});
+
 // Editable rows (custom template fields): <tbody data-rows>, <template data-row-template>,
 // [data-add-row] adds one, [data-remove-row] removes its row.
 document.addEventListener('click', (ev) => {
