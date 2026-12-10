@@ -542,8 +542,14 @@ final class AgentTemplates
                     self::f('user', 'httpd user', 'admin', '^[A-Za-z0-9._-]{1,32}$', '', true, 'Letters, digits, dot, dash, underscore.'),
                     self::f('password', 'httpd password', bin2hex(random_bytes(12)), '^[A-Za-z0-9._~+=-]{8,64}$',
                         'Generated randomly. Bmon-web learns it from the reports.', true, '8-64 letters, digits or ._~+=-'),
+                    self::f('cacert', 'CA certificates file', '', '^(/[A-Za-z0-9._/-]{1,200})?$',
+                        'Where Monit finds the CA certificates to verify the collector (and other HTTPS tests): set ssl { cacertificatefile }. '
+                        . 'Needed when Monit does not find them by itself, e.g. the Monit binary from mmonit.com on CentOS/RHEL: '
+                        . '/etc/pki/tls/certs/ca-bundle.crt (Debian/Ubuntu: /etc/ssl/certs/ca-certificates.crt). Empty = Monit\'s default.',
+                        false, 'An absolute path, or empty.'),
                 ],
-                'body' => "set mmonit {{collector}}\n"
+                'body' => "?cacert set ssl { cacertificatefile: {{cacert}} }\n"
+                    . "set mmonit {{collector}}\n"
                     . "set httpd port {{port}} and\n"
                     . "{{ssl_clause}}"
                     . "    use address {{listen}}\n"

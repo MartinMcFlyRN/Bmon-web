@@ -88,6 +88,14 @@ $base = $p['base_dir'] ?: '/usr/local/monit';
       <input id="httpd_port" name="httpd_port" type="number" min="1" max="65535" required value="<?= e($p['httpd_port']) ?>"<?= $err('httpd_port') ?>>
       <?php $field = 'httpd_port'; require __DIR__ . '/../../partials/field_error.php' ?>
     </div>
+    <div>
+      <label for="ca_file">CA certificates file <span class="muted small">(optional)</span></label>
+      <input id="ca_file" name="ca_file" type="text" maxlength="200" value="<?= e($p['ca_file'] ?? '') ?>" spellcheck="false"
+             placeholder="/etc/pki/tls/certs/ca-bundle.crt"<?= $err('ca_file') ?>>
+      <?php $field = 'ca_file'; require __DIR__ . '/../../partials/field_error.php' ?>
+      <p class="hint">For Monit to verify the collector's certificate (Monit 6.1 always does). Needed when the Monit binary does not
+        find the CA certificates by itself, e.g. the mmonit.com binary on CentOS/RHEL: <span class="mono">/etc/pki/tls/certs/ca-bundle.crt</span>.</p>
+    </div>
   </div>
   <p class="hint">The other values of the checks (collector URL and credentials, Bmon-web address, auto-update interval) come from
     Admin → Configuration and the templates when the zip is downloaded.<?= $encrypted ? ' The private key and the password are stored encrypted.' : ' Set monit.credentials_key to store the private key and the password encrypted.' ?></p>

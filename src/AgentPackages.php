@@ -30,7 +30,7 @@ final class AgentPackages
     public static function all(): array
     {
         return Db::all('SELECT id, name, base_dir, monit_bin_name, LENGTH(monit_bin) AS monit_bin_size, monit_bin_sha256, monit_bin_info,
-                               pem_info, httpd_user, httpd_port, token, downloads, last_download_at, last_download_ip, updated_at, updated_by
+                               pem_info, httpd_user, httpd_port, ca_file, token, downloads, last_download_at, last_download_ip, updated_at, updated_by
                           FROM agent_packages ORDER BY name');
     }
 
@@ -186,7 +186,7 @@ final class AgentPackages
             $templates = AgentTemplates::fresh();
             $values = [
                 'monit-bmon' => ['user' => $pkg['httpd_user'], 'password' => self::open($pkg['httpd_password'], 'pkg-httpd-' . $pkg['id']),
-                    'port' => (string) $pkg['httpd_port'], 'pemfile' => $l['pem']],
+                    'port' => (string) $pkg['httpd_port'], 'pemfile' => $l['pem'], 'cacert' => (string) ($pkg['ca_file'] ?? '')],
                 'bmon-update' => [],
                 'os-info' => [],
             ];
@@ -245,7 +245,7 @@ final class AgentPackages
         return "# as root on the new server\n"
             . "mkdir -p $b\n"
             . "chmod 700 $b\n"
-            . "cd $b && wget -q -O bmon-pkg.zip '$url' && unzip -o bmon-pkg.zip && rm bmon-pkg.zip\n"
+            . "cd $b && wget -q -O bmon-pkg.zip '$url' && unzip -o bmon-pkg.zip && rm -f bmon-pkg.zip\n"
             . "chmod 600 $b/conf/monitrc $b/conf/monit.pem\n"
             . "$b/bin/monit -c $b/conf/monitrc -t\n"
             . "$b/bin/monit -c $b/conf/monitrc\n"
@@ -258,14 +258,14 @@ final class AgentPackages
         if ($id === null) {
             $id = Db::insert(
                 'INSERT INTO agent_packages (name, base_dir, monit_bin, monit_bin_name, monit_bin_sha256, monit_bin_info, pem, pem_info,
-                                             httpd_user, httpd_password, httpd_port, token, created_at, updated_at, updated_by)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                                             httpd_user, httpd_password, httpd_port, ca_file, token, created_at, updated_at, updated_by)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [$f['name'], $f['base_dir'], $binary, $binName, hash('sha256', (string) $binary), $binInfo, '', $pemInfo,
-                    $f['httpd_user'], '', $f['httpd_port'], self::newToken(), $now, $now, $by]
+                    $f['httpd_user'], '', $f['httpd_port'], $f['ca_file'], self::newToken(), $now, $now, $by]
             );
         } else {
-            Db::exec('UPDATE agent_packages SET name = ?, base_dir = ?, httpd_user = ?, httpd_port = ?, updated_at = ?, updated_by = ? WHERE id = ?',
-                [$f['name'], $f['base_dir'], $f['httpd_user'], $f['httpd_port'], $now, $by, $id]);
+            Db::exec('UPDATE agent_packages SET name = ?, base_dir = ?, httpd_user = ?, httpd_port = ?, ca_file = ?, updated_at = ?, updated_by = ? WHERE id = ?',
+                [$f['name'], $f['base_dir'], $f['httpd_user'], $f['httpd_port'], $f['ca_file'], $now, $by, $id]);
             if ($binary !== null) {
                 Db::exec('UPDATE agent_packages SET monit_bin = ?, monit_bin_name = ?, monit_bin_sha256 = ?, monit_bin_info = ? WHERE id = ?',
                     [$binary, $binName, hash('sha256', $binary), $binInfo, $id]);

@@ -28,7 +28,7 @@ final class InstallerController
     public function newForm(): string
     {
         return $this->form(null, ['name' => '', 'base_dir' => '/usr/local/monit', 'httpd_user' => 'admin',
-            'httpd_password' => bin2hex(random_bytes(12)), 'httpd_port' => '2812']);
+            'httpd_password' => bin2hex(random_bytes(12)), 'httpd_port' => '2812', 'ca_file' => '']);
     }
 
     public function create(): string
@@ -120,7 +120,7 @@ final class InstallerController
     {
         $s = static fn (string $k): string => trim(is_string($_POST[$k] ?? null) ? $_POST[$k] : '');
         return ['name' => preg_replace('/\s+/', ' ', $s('name')), 'base_dir' => rtrim($s('base_dir'), '/'), 'httpd_user' => $s('httpd_user'),
-            'httpd_password' => $s('httpd_password'), 'httpd_port' => $s('httpd_port')];
+            'httpd_password' => $s('httpd_password'), 'httpd_port' => $s('httpd_port'), 'ca_file' => $s('ca_file')];
     }
 
     /** @return array{0:array<string,string>,1:?array,2:?array} errors, binary, pem */
@@ -144,6 +144,9 @@ final class InstallerController
         }
         if (!ctype_digit($f['httpd_port']) || (int) $f['httpd_port'] < 1 || (int) $f['httpd_port'] > 65535) {
             $e['httpd_port'] = 'A port number (1-65535).';
+        }
+        if (!preg_match('#^(/[A-Za-z0-9._/-]{1,199})?$#', $f['ca_file']) || str_contains($f['ca_file'], '..')) {
+            $e['ca_file'] = 'An absolute path (e.g. /etc/pki/tls/certs/ca-bundle.crt), or empty.';
         }
         $bin = $this->upload('monit_bin', $id === null, $e);
         if ($bin !== null) {
