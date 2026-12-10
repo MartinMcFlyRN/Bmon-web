@@ -6,7 +6,7 @@ $rows = AgentVars::table($varsHost ?? null);
 ?>
 <details class="vars-help">
   <summary>Variables filled in by Bmon-web <span class="muted small">— e.g. <span class="mono">{{agent.name}}</span>, <span class="mono">{{agent.ip1}}</span></span></summary>
-  <p class="hint">Write them in the configuration as they are: Bmon-web replaces them with the values of each agent when it builds its zip
+  <p class="hint">Write them in the configuration as they are: Bmon-web replaces them with the values of each agent when it builds its configuration
     (download, deploy) and when it checks it with monit -t. A deploy is refused while one has no value for the agent.
     <?= ($varsHost ?? null) === null ? 'Here they are checked with example values.' : 'The values below are those of this agent.' ?></p>
   <table class="table table-compact vars-table">

@@ -505,10 +505,10 @@ class AgentConfController
             flash('error', $why);
             redirect("/agentconf/$id");
         }
-        $bytes = AgentChecks::zip($host);
+        $bytes = AgentChecks::archive($host);
         Audit::log('agentconf.download', "{$host['hostname']} (id $id)");
-        header('Content-Type: application/zip');
-        header('Content-Disposition: attachment; filename="' . AgentChecks::zipName($host) . '"');
+        header('Content-Type: application/gzip');
+        header('Content-Disposition: attachment; filename="' . AgentChecks::archiveName($host) . '"');
         header('Content-Length: ' . strlen($bytes));
         echo $bytes;
         exit;
@@ -938,7 +938,7 @@ class AgentConfController
         redirect("/agentconf/$id");
     }
 
-    /** GET /dl/{token}: the zip, without signing in. Plain-text errors, for curl. */
+    /** GET /dl/{token}: the tar.gz, without signing in. Plain-text errors, for curl. */
     public function publicDownload(string $token): never
     {
         header('Cache-Control: no-store');
@@ -965,13 +965,13 @@ class AgentConfController
             echo $why, "\n";
             exit;
         }
-        $bytes = AgentChecks::zip($hostFull);
+        $bytes = AgentChecks::archive($hostFull);
         $ip = client_ip();
         DownloadLinks::markUsed((int) $row['id'], $ip);
         Audit::log('agentconf.link_download', "{$host['hostname']} (id {$host['id']}) from $ip",
             ['id' => null, 'username' => 'link:' . $row['created_by']]);
-        header('Content-Type: application/zip');
-        header('Content-Disposition: attachment; filename="' . AgentChecks::zipName($hostFull) . '"');
+        header('Content-Type: application/gzip');
+        header('Content-Disposition: attachment; filename="' . AgentChecks::archiveName($hostFull) . '"');
         header('Content-Length: ' . strlen($bytes));
         echo $bytes;
         exit;

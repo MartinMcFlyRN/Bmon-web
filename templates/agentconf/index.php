@@ -10,7 +10,7 @@ $th = static fn (string $key, string $label, string $class = ''): string
   </a>
   <?php endif ?>
 </div>
-<p class="muted">Prepare the Monit checks of each agent from templates, edit them, and download them as a zip to install in <code><?= e(\Bmon\Web\AgentChecks::monitDir()) ?>/</code>.</p>
+<p class="muted">Prepare the Monit checks of each agent from templates, edit them, and download them as a tar.gz to install in <code><?= e(\Bmon\Web\AgentChecks::monitDir()) ?>/</code>.</p>
 
 <?php $advActive = $adv && implode('', $advFields) !== ''; ?>
 <div class="toolbar">

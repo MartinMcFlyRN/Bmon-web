@@ -12,7 +12,7 @@
         </label>
       <?php endforeach ?>
     </div>
-    <p class="hint">Added to the file of the zip as <span class="mono">group &lt;name&gt;</span> lines after the check statement,
+    <p class="hint">Added to the file of the check as <span class="mono">group &lt;name&gt;</span> lines after the check statement,
       so that the check belongs to these groups in Monit (e.g. <span class="mono">monit -g web restart</span>). Managed in
       <a href="<?= e(url('/admin/groups')) ?>">Admin → Service groups</a>: renaming a group there updates every check.</p>
   <?php endif ?>

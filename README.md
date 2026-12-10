@@ -474,16 +474,18 @@ the agents, to install on each node with all its checks ready.
   scripts exist on the agents, not on the Bmon-web server, so for the check the
   path of a `check program` is replaced by a stub, and "Program does not exist"
   warnings are ignored. `include` is not allowed in a check.
-- **Download zip**: `bmon-<name>.conf` for each enabled check, the attached
-  scripts in `bmon-scripts/`, and a `README.txt` with the commands to install it:
+- **Download tar.gz**: `bmon-<name>.conf` for each enabled check, the attached
+  scripts in `bmon-scripts/`, and a `README.txt` with the commands to install it
+  (only `tar` and `gzip` are needed on the agent, not `unzip`):
 
   ```sh
   # both directories belong to Bmon: emptied, so deleted checks and scripts go away
   mkdir -p /etc/monit/conf.d SCRIPT_DIR
   find /etc/monit/conf.d SCRIPT_DIR -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-  unzip -o FILE.zip -x README.txt 'bmon-scripts/*' -d /etc/monit/conf.d/
-  chmod 600 /etc/monit/conf.d/bmon-*.conf
-  unzip -o -j FILE.zip 'bmon-scripts/*' -d SCRIPT_DIR/
+  T=$(mktemp -d) && tar -xzf FILE.tar.gz -C $T
+  cp $T/bmon-*.conf /etc/monit/conf.d/ && chmod 600 /etc/monit/conf.d/bmon-*.conf
+  cp -pR $T/bmon-scripts/. SCRIPT_DIR/
+  rm -rf $T
   MONIT -c MONITRC -t && MONIT -c MONITRC reload
   ```
 
@@ -493,14 +495,14 @@ the agents, to install on each node with all its checks ready.
   The "Bmon auto-update" check gets the same binary (`--monit`), for `monit -t`,
   reload and restart.
 
-  The README inside the zip has these commands with the real directories.
+  The README inside the tar.gz has these commands with the real directories.
   **The include directory and the script directory are used only by Bmon**:
   anything else in them is deleted at each install (Admin → Configuration
   refuses system directories and the monitrc one). Keep your own checks in
   another directory included by monitrc.
 - **Download link for the servers**: the Download button opens a dialog with
-  "Download zip now" (to your computer) and **Create link**: a URL that works
-  without signing in, to download the zip directly on the agent, shown together
+  "Download tar.gz now" (to your computer) and **Create link**: a URL that works
+  without signing in, to download the tar.gz directly on the agent, shown together
   with the commands to paste there (curl + install):
 
   ```
@@ -510,7 +512,7 @@ the agents, to install on each node with all its checks ready.
   The token has 256 random bits and only its SHA-256 is stored, so the link is
   shown once, when it is created. It expires after `agentconf.link_ttl_hours`
   (24); creating a new link disables the previous one, and it can be revoked.
-  The zip is built at download time, with the current checks. Every download
+  The tar.gz is built at download time, with the current checks. Every download
   is in the audit log with its IP address. Expired, revoked or unknown links
   answer `410`/`404` with a plain-text message. Links are built on `app.url`,
   which must be reachable from the agents; note that the token is also written

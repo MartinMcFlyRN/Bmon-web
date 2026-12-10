@@ -35,9 +35,9 @@ use Bmon\Web\Monit;
     <a class="btn" href="<?= e(url('/agentconf/' . $host['id'] . '/new')) ?>">Add check</a>
     <a class="btn" href="<?= e(url('/agentconf/' . $host['id'] . '/add-group')) ?>"<?= $hasGroups ? '' : ' title="No Group Checks defined yet"' ?>>Add group checks</a>
     <?php if ($enabledCount && !$requiredMissing && !$varsMissing): ?>
-      <a class="btn btn-primary" href="#download-dialog" data-open-dialog="download-dialog">Download zip (<?= $enabledCount ?>)</a>
+      <a class="btn btn-primary" href="#download-dialog" data-open-dialog="download-dialog">Download tar.gz (<?= $enabledCount ?>)</a>
     <?php else: ?>
-      <span class="btn btn-primary btn-disabled" title="<?= e($requiredMissing ? 'Required checks missing' : 'No enabled checks') ?>">Download zip</span>
+      <span class="btn btn-primary btn-disabled" title="<?= e($requiredMissing ? 'Required checks missing' : 'No enabled checks') ?>">Download tar.gz</span>
     <?php endif ?>
       <form method="post" action="<?= e(url('/agentconf/' . $host['id'] . '/unmanage')) ?>"
             data-confirm="Unmanage <?= e($host['hostname']) ?>? Bmon stops preparing and deploying its checks: you write them by hand on the host. The checks prepared here are kept, hidden, and the download link is revoked.">
@@ -57,7 +57,7 @@ use Bmon\Web\Monit;
   </div>
 <?php else: ?>
 <?php if ($varsMissing && !$requiredMissing): ?>
-  <div class="alert alert-error">Some variables have no value for this agent, so the zip cannot be downloaded or deployed:
+  <div class="alert alert-error">Some variables have no value for this agent, so the configuration cannot be downloaded or deployed:
     <?php foreach ($varsMissing as $cn => $vs): ?><br>· <span class="mono"><?= e(AgentChecks::fileName($cn)) ?></span> uses
       <span class="mono"><?= e(implode(', ', array_map(static fn ($n) => '{{' . $n . '}}', $vs))) ?></span><?php endforeach ?>
     <br>Change those checks, or (for the IP addresses) make sure the OS information check reports them.</div>
@@ -65,7 +65,7 @@ use Bmon\Web\Monit;
 <?php if ($requiredMissing): ?>
   <div class="alert alert-error required-bar">
     <span>Required checks missing or disabled: <?= e(\Bmon\Web\AgentRequired::labels($requiredMissing)) ?>.
-      Every agent needs them (reporting, auto-update, OS information): until they are back the zip cannot be downloaded or published.</span>
+      Every agent needs them (reporting, auto-update, OS information): until they are back the configuration cannot be downloaded or published.</span>
     <form method="post" action="<?= e(url('/agentconf/' . $host['id'] . '/required')) ?>">
       <?= csrf_field() ?>
       <button type="submit" class="btn">Add the required checks</button>
@@ -126,7 +126,7 @@ use Bmon\Web\Monit;
     <?php if ($syntax['ok'] === true): ?>
       <p class="syntax syntax-ok"><span class="dot dot-ok"></span> monit -t: the enabled checks together are valid.</p>
     <?php elseif ($syntax['ok'] === false): ?>
-      <div class="syntax syntax-fail"><span class="dot dot-fail"></span> monit -t: the enabled checks together are <strong>not valid</strong>; fix them before installing the zip.
+      <div class="syntax syntax-fail"><span class="dot dot-fail"></span> monit -t: the enabled checks together are <strong>not valid</strong>; fix them before installing the configuration.
         <pre><?= e($syntax['output']) ?></pre></div>
     <?php elseif (!$monitAvailable): ?>
       <p class="hint">Syntax not checked: monit is not installed on this server (see agentconf.monit_binary).</p>
@@ -269,13 +269,13 @@ use Bmon\Web\Monit;
   <form method="dialog" class="dialog-close"><button type="submit" aria-label="Close">×</button></form>
   <h2 id="download-title">Download the configuration of <?= e($host['hostname']) ?></h2>
 
-  <p><a class="btn" href="<?= e(url('/agentconf/' . $host['id'] . '/download')) ?>">Download zip now</a>
+  <p><a class="btn" href="<?= e(url('/agentconf/' . $host['id'] . '/download')) ?>">Download tar.gz now</a>
     <span class="muted small">to this computer, with your session</span></p>
 
   <h3>Link for the server</h3>
-  <p class="hint">A link that works <strong>without signing in</strong>, to download the zip directly on the agent, e.g. with curl.
+  <p class="hint">A link that works <strong>without signing in</strong>, to download the tar.gz directly on the agent, e.g. with curl.
     It expires after <?= e((int) \Bmon\Web\Config::get('agentconf.link_ttl_hours', 24)) ?> hours, and creating a new one disables the previous one.
-    The zip always contains the checks as they are at download time. For security the link is shown only once, now.</p>
+    The tar.gz always contains the checks as they are at download time. For security the link is shown only once, now.</p>
 
   <div data-link-result>
     <?php if ($newLink !== null): require __DIR__ . '/_new_link.php'; endif ?>

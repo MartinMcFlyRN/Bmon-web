@@ -51,7 +51,7 @@ $base = $scope['base'];
 <?php else: ?>
   <?php if ($fromReported !== ''): ?>
     <div class="alert alert-info">Monit already runs a service called “<?= e($fromReported) ?>” on this agent, defined in a file Bmon does not manage.
-      After installing the zip, remove that old definition from the host, otherwise Monit refuses the configuration (service name conflict).</div>
+      After installing the configuration, remove that old definition from the host, otherwise Monit refuses the configuration (service name conflict).</div>
   <?php endif ?>
   <?php if (!empty($errors['_syntax'])): ?>
     <div class="alert alert-error">monit -t rejected the configuration (together with the other enabled checks of <?= e($scope['what']) ?>):

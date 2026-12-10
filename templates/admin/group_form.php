@@ -33,7 +33,7 @@ $action = $isNew ? url('/admin/groups') : url('/admin/groups/' . $group['id']);
             <span class="muted small">on <?= e($c['hostname'] ?? ('host ' . $c['host_id'])) ?></span></li>
         <?php endforeach ?>
       </ul>
-      <p class="hint">Renaming the group changes it in all these checks from the next zip.</p>
+      <p class="hint">Renaming the group changes it in all these checks from the next download or deploy.</p>
     <?php endif ?>
     <form method="post" action="<?= e(url('/admin/groups/' . $group['id'] . '/delete')) ?>"
           data-confirm="Delete the service group “<?= e($group['name']) ?>”?<?= $checks ? ' It will be removed from ' . count($checks) . ' check' . (count($checks) === 1 ? '' : 's') . '.' : '' ?>">

@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace Bmon\Web;
 
 /**
- * Links to download an agent's AgentConf zip without signing in, e.g. with curl
+ * Links to download an agent's AgentConf tar.gz without signing in, e.g. with curl
  * from the agent itself:  https://bmon.example.com/dl/<token>
  *
  * - the token is 32 random bytes (256 bits), URL-safe base64 (43 characters);
  * - only its SHA-256 is stored, so the link is shown once, when it is created;
  * - a link expires after agentconf.link_ttl_hours (default 24);
  * - creating a new link for an agent revokes the previous ones; links can be revoked;
- * - the zip is built at download time, with the current checks.
+ * - the tar.gz is built at download time, with the current checks.
  */
 final class DownloadLinks
 {
@@ -91,10 +91,10 @@ final class DownloadLinks
         return $base . $path;
     }
 
-    /** Shell commands to download and install the zip on the agent, for copy & paste. */
+    /** Shell commands to download and install the tar.gz on the agent, for copy & paste. */
     public static function installCommands(string $url): string
     {
-        $zip = '/tmp/bmon-agentconf.zip';
-        return "curl -fsS -o $zip '$url'\n" . AgentChecks::installSteps($zip) . "rm -f $zip\n";
+        $file = '/tmp/bmon-agentconf.tar.gz';
+        return "curl -fsS -o $file '$url'\n" . AgentChecks::installSteps($file) . "rm -f $file\n";
     }
 }

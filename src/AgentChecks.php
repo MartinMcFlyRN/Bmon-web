@@ -429,21 +429,47 @@ final class AgentChecks
         return $cache[$hostId];
     }
 
-    // --- zip --------------------------------------------------------------------
+    // --- zip / tar.gz ----------------------------------------------------------------
 
     /**
-     * Zip with the enabled checks of a host, their scripts and a README:
-     *   bmon-<name>.conf           -> <monit_dir>/
-     *   bmon-scripts/<script>      -> <monit_dir>/bmon-scripts/ (0755)
-     *   README.txt                 (not to be copied: Monit would read it)
+     * Zip with the enabled checks of a host and their scripts: the release stored
+     * for the auto-update (its SHA-256 is the version; bmon-update.sh before 0.42
+     * receives it as it is, the newer ones as a tar.gz, see TarWriter::fromZip).
      */
     public static function zip(array $host): string
     {
         $zip = new ZipWriter();
+        foreach (self::archiveFiles($host) as [$name, $data, $time, $mode]) {
+            $zip->add($name, $data, $time, $mode);
+        }
+        return $zip->bytes();
+    }
+
+    /**
+     * tar.gz to install by hand (Download, download links): no unzip needed.
+     *   bmon-<name>.conf           -> <monit_dir>/
+     *   bmon-scripts/<script>      -> <script_dir>/ (0755)
+     *   README.txt                 (not to be copied: Monit would read it)
+     */
+    public static function archive(array $host): string
+    {
+        $tar = new TarWriter();
+        foreach (self::archiveFiles($host) as [$name, $data, $time, $mode]) {
+            $tar->add($name, $data, $time, $mode);
+        }
+        return $tar->bytes();
+    }
+
+    /**
+     * Files of the archive with README.txt.
+     * @return list<array{0:string,1:string,2:?int,3:int}>
+     */
+    private static function archiveFiles(array $host): array
+    {
+        $out = self::zipEntries($host);
         $files = [];
         $scripts = [];
-        foreach (self::zipEntries($host) as [$name, $data, $time, $mode]) {
-            $zip->add($name, $data, $time, $mode);
+        foreach ($out as [$name]) {
             if (str_starts_with($name, self::SCRIPTS_SUBDIR . '/')) {
                 if ($name !== self::SCRIPTS_SUBDIR . '/' . self::MANIFEST) {
                     $scripts[] = $name;
@@ -452,8 +478,8 @@ final class AgentChecks
                 $files[] = $name;
             }
         }
-        $zip->add('README.txt', self::readme($host, $files, $scripts));
-        return $zip->bytes();
+        $out[] = ['README.txt', self::readme($host, $files, $scripts), null, 0644];
+        return $out;
     }
 
     /**
@@ -511,12 +537,11 @@ final class AgentChecks
         return hash_final($ctx);
     }
 
-    public static function zipName(array $host): string
+    public static function archiveName(array $host): string
     {
-        return 'bmon-agentconf-' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $host['hostname']) . '-' . gmdate('Ymd-His') . '.zip';
+        return 'bmon-agentconf-' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $host['hostname']) . '-' . gmdate('Ymd-His') . '.tar.gz';
     }
 
-    /** Commands that install a downloaded zip on the agent (as root). */
     /** Monit command on the agents, with the configured binary and monitrc. */
     public static function agentMonit(): string
     {
@@ -524,18 +549,19 @@ final class AgentChecks
         return $bin . ' -c ' . AgentTemplates::monitrcDir() . '/monitrc';
     }
 
-    public static function installSteps(string $zip): string
+    /** Commands that install a downloaded tar.gz on the agent (as root): only tar and gzip needed. */
+    public static function installSteps(string $file): string
     {
         $monit = self::agentMonit();
         $dir = self::monitDir();
         $sdir = self::scriptDir();
         $sub = self::SCRIPTS_SUBDIR;
-        $man = self::MANIFEST;
         // both directories belong to Bmon: emptied, like the auto-update does
         return "mkdir -p $dir $sdir && find $dir $sdir -mindepth 1 -maxdepth 1 -exec rm -rf {} +\n"
-            . "unzip -q -o $zip -x README.txt '$sub/*' -d $dir/\n"
-            . "chmod 600 $dir/bmon-*.conf\n"
-            . "unzip -q -o -j $zip '$sub/*' -d $sdir/\n"
+            . "T=\$(mktemp -d) && tar -xzf $file -C \$T\n"
+            . "cp \$T/bmon-*.conf $dir/ && chmod 600 $dir/bmon-*.conf\n"
+            . "cp -pR \$T/$sub/. $sdir/\n"
+            . "rm -rf \$T\n"
             . "$monit -t && $monit reload\n";
     }
 
@@ -568,10 +594,11 @@ final class AgentChecks
           mkdir -p $dir $sdir
           find $dir $sdir -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
-          # 2. checks and scripts
-          unzip -o this-file.zip -x README.txt '$sub/*' -d $dir/
-          chmod 600 $dir/bmon-*.conf
-          unzip -o -j this-file.zip '$sub/*' -d $sdir/
+          # 2. checks and scripts (only tar and gzip needed)
+          T=\$(mktemp -d) && tar -xzf this-file.tar.gz -C \$T
+          cp \$T/bmon-*.conf $dir/ && chmod 600 $dir/bmon-*.conf
+          cp -pR \$T/$sub/. $sdir/
+          rm -rf \$T
 
           # 3. check and apply
           $monit -t && $monit reload

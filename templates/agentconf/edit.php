@@ -38,7 +38,7 @@ $base = $scope['base'];
       <div class="input-affix"><span>bmon-</span><input id="name" name="name" type="text" maxlength="64" required value="<?= e($form['name']) ?>" spellcheck="false"<?= $err('name') ?>><span>.conf</span></div>
       <?php $field = 'name'; require __DIR__ . '/../partials/field_error.php' ?>
     </div>
-    <label class="check"><input type="checkbox" name="enabled" value="1"<?= (int) $form['enabled'] ? ' checked' : '' ?>> Enabled (included in the zip)</label>
+    <label class="check"><input type="checkbox" name="enabled" value="1"<?= (int) $form['enabled'] ? ' checked' : '' ?>> Enabled (included in the configuration)</label>
   </div>
 
   <label for="config">Monit configuration</label>
@@ -55,7 +55,7 @@ $base = $scope['base'];
 
   <fieldset class="script-box">
     <legend>Attached script <span class="muted small">(optional)</span></legend>
-    <p class="hint">A script installed with the zip on the agent, in <span class="mono"><?= e($scriptDir) ?>/</span> (mode 0755).
+    <p class="hint">A script installed with the configuration on the agent, in <span class="mono"><?= e($scriptDir) ?>/</span> (mode 0755).
       Use its path in the configuration above, e.g. <span class="mono">check program … with path "<?= e($scriptDir) ?>/<?= e($form['script_name'] !== '' ? $form['script_name'] : 'check_something.sh') ?>"</span>.</p>
     <label for="script_name">File name</label>
     <div class="input-affix"><span><?= e($scriptDir) ?>/</span><input id="script_name" name="script_name" type="text" maxlength="100"
@@ -78,7 +78,7 @@ $base = $scope['base'];
 <div class="danger-zone">
   <p class="muted small">Created <?= e(fmt_dt($check['created_at'])) ?> · updated <?= e(fmt_dt($check['updated_at'])) ?><?= $check['updated_by'] !== '' ? ' by ' . e($check['updated_by']) : '' ?></p>
   <form method="post" action="<?= e(url($base . '/checks/' . $check['id'] . '/delete')) ?>"
-        data-confirm="Delete <?= e(AgentChecks::fileName($check['name'])) ?>? It disappears from <?= $scope['kind'] === 'host' ? 'the host' : 'the agents of the group' ?> with the next zip or publication.">
+        data-confirm="Delete <?= e(AgentChecks::fileName($check['name'])) ?>? It disappears from <?= $scope['kind'] === 'host' ? 'the host' : 'the agents of the group' ?> with the next download or deploy.">
     <?= csrf_field() ?>
     <button type="submit" class="btn btn-danger">Delete check</button>
   </form>
