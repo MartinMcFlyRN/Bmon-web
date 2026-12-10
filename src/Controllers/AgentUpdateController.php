@@ -18,7 +18,7 @@ final class AgentUpdateController
 {
     /**
      * GET /agent/v1/config?id=&user=&ts=&have=&sig=
-     * 200 + zip (X-Bmon-Version, X-Bmon-Signature), 204 already installed,
+     * 200 + zip, or tar.gz with caps "tar" (X-Bmon-Version, X-Bmon-Signature, X-Bmon-Format), 204 already installed,
      * 404 nothing published, 400/403 refused.
      */
     public function config(): never
@@ -47,8 +47,18 @@ final class AgentUpdateController
                 return;
             }
             $zip = AgentUpdate::zipOf((int) $release['id']);
-            header('X-Bmon-Signature: ' . AgentUpdate::zipSignature($key, (string) $in['id'], (string) $in['ts'], $release['version']));
-            header('Content-Type: application/zip');
+            $caps = explode(',', is_string($in['caps'] ?? null) ? $in['caps'] : '');
+            if (in_array('tar', $caps, true)) {
+                // bmon-update.sh 0.42+: tar.gz, extracted with tar (no unzip on the agent)
+                $zip = \Bmon\Web\TarWriter::fromZip($zip, strtotime($release['created_at'] . ' UTC') ?: null);
+                header('X-Bmon-Format: tgz');
+                header('X-Bmon-Signature: ' . AgentUpdate::tgzSignature($key, (string) $in['id'], (string) $in['ts'],
+                    $release['version'], hash('sha256', $zip)));
+                header('Content-Type: application/gzip');
+            } else {
+                header('X-Bmon-Signature: ' . AgentUpdate::zipSignature($key, (string) $in['id'], (string) $in['ts'], $release['version']));
+                header('Content-Type: application/zip');
+            }
             header('Content-Length: ' . strlen($zip));
             Audit::log('agentconf.update_download', "{$host['hostname']} (id $id) version " . substr($release['version'], 0, 12) . ' from ' . client_ip(),
                 ['id' => null, 'username' => 'agent']);

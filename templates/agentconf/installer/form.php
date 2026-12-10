@@ -37,7 +37,7 @@ $base = $p['base_dir'] ?: '/usr/local/monit';
 <?php if ($mismatches): ?>
   <div class="alert alert-error">The servers installed with this package keep Monit in <span class="mono"><?= e($base) ?></span>, but Admin → Configuration says otherwise:
     <?php foreach ($mismatches as [$label, $want, $have]): ?><br>· <?= e($label) ?>: <span class="mono"><?= e($have ?: '(empty)') ?></span>, should be <span class="mono"><?= e($want) ?></span><?php endforeach ?>
-    <br>The checks of the package use the right paths anyway, but the next zips and publications for these agents use the Configuration: set it as shown.</div>
+    <br>The checks of the package use the right paths anyway, but the next deploys for these agents use the Configuration: set it as shown.</div>
 <?php endif ?>
 
 <form method="post" action="<?= e(url($action)) ?>" enctype="multipart/form-data" class="card pkg-form">
@@ -52,7 +52,7 @@ $base = $p['base_dir'] ?: '/usr/local/monit';
       <label for="base_dir">Install directory</label>
       <input id="base_dir" name="base_dir" type="text" required maxlength="200" value="<?= e($p['base_dir']) ?>" class="mono" spellcheck="false"<?= $err('base_dir') ?>>
       <?php $field = 'base_dir'; require __DIR__ . '/../../partials/field_error.php' ?>
-      <p class="hint">The zip has bin/, conf/, conf.d/ and script/ for this directory.</p>
+      <p class="hint">The package (tar.gz) has bin/, conf/, conf.d/ and script/ for this directory.</p>
     </div>
   </div>
 
@@ -99,15 +99,15 @@ $base = $p['base_dir'] ?: '/usr/local/monit';
     </div>
   </div>
   <p class="hint">The other values of the checks (collector URL and credentials, Bmon-web address, auto-update interval) come from
-    Admin → Configuration and the templates when the zip is downloaded.<?= $encrypted ? ' The private key and the password are stored encrypted.' : ' Set monit.credentials_key to store the private key and the password encrypted.' ?></p>
+    Admin → Configuration and the templates when the package is downloaded.<?= $encrypted ? ' The private key and the password are stored encrypted.' : ' Set monit.credentials_key to store the private key and the password encrypted.' ?></p>
   <button type="submit" class="btn btn-primary">Save</button>
 </form>
 
 <?php if ($built !== null): ?>
 <section class="panel">
-  <h2>Contents of the zip</h2>
+  <h2>Contents of the package (tar.gz)</h2>
   <?php if ($built['errors']): ?>
-    <div class="alert alert-error">The zip cannot be built: <?= e(implode(' ', $built['errors'])) ?></div>
+    <div class="alert alert-error">The package cannot be built: <?= e(implode(' ', $built['errors'])) ?></div>
   <?php else: ?>
     <?php if (($built['syntax']['ok'] ?? null) === true): ?>
       <p class="syntax syntax-ok"><span class="dot dot-ok"></span> monit -t: the checks are valid.</p>

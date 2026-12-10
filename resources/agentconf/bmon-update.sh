@@ -10,9 +10,9 @@
 # 1. asks Bmon-web whether a new version is published, signing the request with
 #    HMAC-SHA256 keyed with the Monit httpd password ("allow user:password" of
 #    the Bmon configuration in --conf-dir, else of monitrc);
-# 2. checks the signature and the SHA-256 of the zip it receives;
+# 2. checks the signature and the SHA-256 of the package (tar.gz) it receives;
 # 3. backs up --conf-dir and --script-dir, empties them (they belong to Bmon),
-#    installs the zip, runs "monit -t" and restores the backup if it fails;
+#    installs it, runs "monit -t" and restores the backup if it fails;
 # 4. reports the result to Bmon-web and reloads Monit (restarts it when the
 #    "set httpd" settings changed, e.g. a new certificate).
 #
@@ -22,14 +22,15 @@
 # Bmon-web can also ask for one-off tasks (header X-Bmon-Tasks): "ports" sends
 # the listening TCP/UDP sockets (ss -tulpn, or netstat -tulpn) to Bmon-web;
 # "monit" installs another Monit binary (Agent → Manage → Update Monit) at the
-# --monit path, and restarts Monit with it: it is signed like the zip, must run
+# --monit path, and restarts Monit with it: it is signed like the configuration, must run
 # here ("monit -V") and accept the configuration ("monit -t"); the old binary
 # is kept next to it (<monit>.previous) and put back if the new Monit daemon is
 # not running 30 seconds after the restart (watched as a process, not through
 # httpd, which often does not allow localhost). Its temporary files stay in that
 # directory too.
 #
-# Needs: sh, curl, unzip, openssl, od. The password never appears on a command
+# Needs: sh, curl, tar, gzip, openssl, od (no unzip: the configuration comes as a
+# tar.gz). The password never appears on a command
 # line (ps), only in files of a private temporary directory.
 #
 # Part of Bmon-web (AGPL-3.0). Exit 0 = installed or already up to date.
@@ -58,7 +59,7 @@ done
 
 fail() { echo "bmon-update: $*"; exit 1; }
 [ -n "$URL" ] && [ -n "$CONF" ] && [ -n "$RC" ] || fail "usage: --url URL --conf-dir DIR --monitrc FILE"
-for c in curl unzip openssl od; do
+for c in curl tar gzip openssl od; do
     command -v $c >/dev/null 2>&1 || fail "$c is required"
 done
 
@@ -344,8 +345,8 @@ fi
 HAVE=$(cat "$STATE_DIR/version" 2>/dev/null | tr -cd '0-9a-f')
 TS=$(date +%s)
 SIG=$(printf '%s|config|%s|%s|%s' "$PROTO" "$MONIT_ID" "$TS" "$HAVE" | hmac)
-CODE=$($CURL -o "$TMP/zip" -D "$TMP/headers" -w '%{http_code}' \
-    "$URL/agent/v1/config?id=$MONIT_ID&user=$HUSER&ts=$TS&have=$HAVE&caps=ports,monit&sig=$SIG" 2>"$TMP/curl.err")
+CODE=$($CURL -o "$TMP/pkg" -D "$TMP/headers" -w '%{http_code}' \
+    "$URL/agent/v1/config?id=$MONIT_ID&user=$HUSER&ts=$TS&have=$HAVE&caps=ports,monit,tar&sig=$SIG" 2>"$TMP/curl.err")
 header() { tr -d '\r' < "${2:-$TMP/headers}" | awk -v h="$1" 'BEGIN { h = tolower(h) }
     { i = index($0, ":"); if (i && tolower(substr($0, 1, i - 1)) == h) { v = substr($0, i + 1); sub(/^[ \t]+/, "", v) } }
     END { print v }'; }
@@ -381,22 +382,24 @@ case $CODE in
     # the last contact), so the check stays ok instead of alerting from every agent at once
     000) echo "bmon-update: cannot reach $URL ($(head -c 200 "$TMP/curl.err")): will try again at the next run"; exit 0 ;;
     502|503|504) echo "bmon-update: $URL answered $CODE (Bmon-web unavailable): will try again at the next run"; exit 0 ;;
-    *) fail "Bmon-web answered $CODE: $(head -c 300 "$TMP/zip")" ;;
+    *) fail "Bmon-web answered $CODE: $(head -c 300 "$TMP/pkg")" ;;
 esac
 
 VERSION=$(header X-Bmon-Version | tr -cd '0-9a-f')
-GOT=$(sha256_hex < "$TMP/zip")
-[ -n "$VERSION" ] && [ "$GOT" = "$VERSION" ] || fail "the zip does not match its version (got $GOT): download corrupted?"
-WANT=$(printf '%s|zip|%s|%s|%s' "$PROTO" "$MONIT_ID" "$TS" "$VERSION" | hmac)
-[ "$(header X-Bmon-Signature | tr -cd '0-9a-f')" = "$WANT" ] || fail "wrong signature on the zip: not from Bmon-web, refused"
+[ -n "$VERSION" ] || fail "no version in the answer of Bmon-web"
+[ "$(header X-Bmon-Format)" = tgz ] || fail "Bmon-web did not send a tar.gz: update Bmon-web to 0.42.0 or later"
+# the release is stored as a zip (its SHA-256 is the version): the tar.gz has its own hash, signed with it
+GOT=$(sha256_hex < "$TMP/pkg")
+WANT=$(printf '%s|tgz|%s|%s|%s|%s' "$PROTO" "$MONIT_ID" "$TS" "$VERSION" "$GOT" | hmac)
+[ "$(header X-Bmon-Signature | tr -cd '0-9a-f')" = "$WANT" ] || fail "wrong signature on the package: not from Bmon-web or download corrupted, refused"
 SHORT=$(echo "$VERSION" | cut -c1-12)
 if [ "$MODE" = poll ] && [ "$(cat "$STATE_DIR/rejected" 2>/dev/null)" = "$VERSION" ]; then
     fail "version $SHORT was rejected by monit -t here: publish a fixed one (or use Update now to try again)"
 fi
 
-mkdir "$TMP/new" && unzip -q "$TMP/zip" -d "$TMP/new" || fail "cannot extract the zip"
+mkdir "$TMP/new" && (cd "$TMP/new" && gzip -dc "$TMP/pkg" | tar -xf -) || fail "cannot extract the package"
 rm -f "$TMP/new/README.txt"
-ls "$TMP/new"/*.conf >/dev/null 2>&1 || fail "the zip has no checks: refused"
+ls "$TMP/new"/*.conf >/dev/null 2>&1 || fail "the package has no checks: refused"
 
 # --- back up, install, monit -t --------------------------------------------------------
 SDIR_INSIDE=no

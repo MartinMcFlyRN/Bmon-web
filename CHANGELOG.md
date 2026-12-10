@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.42.0 — 2026-12-10
+
+No migrations. **Redeploy the *Bmon auto-update* check** to the agents (Agent list → Deploy configuration, selecting that check) to give them the new `bmon-update.sh`.
+
+- **Monit Installer**: the package is a **tar.gz** (`bmon-<name>.tar.gz`) instead of a zip, so `unzip` is no longer needed on the new server. *Install on a new server*: `wget -q -O bmon-pkg.tar.gz '…' && tar -xzf bmon-pkg.tar.gz && rm -f bmon-pkg.tar.gz`. Permissions as before (bin/monit and scripts 0755, monitrc, monit.pem and checks 0600), owner root
+- **Auto-update**: `bmon-update.sh` asks for the configuration as a tar.gz (capability `tar`) and extracts it with `gzip`/`tar`: it needs `curl`, `tar`, `gzip`, `openssl`, `od`, no more `unzip`. The tar.gz is signed with its own SHA-256 together with the release version. Scripts already on the agents keep receiving the zip until the check is redeployed
+- AgentConf → *Download zip* / download links are still zips (unchanged)
+
 ## 0.41.1 — 2026-12-10
 
 No migrations.

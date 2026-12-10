@@ -86,7 +86,7 @@ final class InstallerController
         redirect('/agentconf/installer');
     }
 
-    /** GET /pkg/{token}: the zip, without signing in (permanent link). */
+    /** GET /pkg/{token}: the tar.gz, without signing in (permanent link). */
     public function download(string $token): never
     {
         $p = AgentPackages::byToken($token);
@@ -97,7 +97,7 @@ final class InstallerController
             exit;
         }
         try {
-            $zip = AgentPackages::zip($p);
+            $tgz = AgentPackages::archive($p);
         } catch (\RuntimeException $e) {
             http_response_code(409);
             header('Content-Type: text/plain; charset=utf-8');
@@ -107,12 +107,12 @@ final class InstallerController
         Db::exec('UPDATE agent_packages SET downloads = downloads + 1, last_download_at = ?, last_download_ip = ? WHERE id = ?',
             [now_utc(), client_ip(), (int) $p['id']]);
         Audit::log('agentconf.pkg_download', "{$p['name']} (id {$p['id']}) from " . client_ip(), ['id' => null, 'username' => 'installer']);
-        header('Content-Type: application/zip');
-        header('Content-Disposition: attachment; filename="bmon-' . preg_replace('/[^A-Za-z0-9._-]+/', '-', $p['name']) . '.zip"');
-        header('Content-Length: ' . strlen($zip));
+        header('Content-Type: application/gzip');
+        header('Content-Disposition: attachment; filename="bmon-' . preg_replace('/[^A-Za-z0-9._-]+/', '-', $p['name']) . '.tar.gz"');
+        header('Content-Length: ' . strlen($tgz));
         header('Cache-Control: no-store');
         header('X-Robots-Tag: noindex, nofollow');
-        echo $zip;
+        echo $tgz;
         exit;
     }
 

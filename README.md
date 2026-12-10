@@ -327,7 +327,8 @@ the agents, to install on each node with all its checks ready.
   httpd user, password and port; the binary and the pem are stored in the
   database (key and password encrypted with `monit.credentials_key`). Each
   package has a **permanent link** `/pkg/<64 hex>` (it does not expire; *New
-  link* replaces it) giving a zip to extract in the install directory:
+  link* replaces it) giving a tar.gz to extract in the install directory (only
+  `tar` is needed on the server, not `unzip`):
 
   ```
   bin/monit                      the uploaded binary
@@ -341,11 +342,11 @@ the agents, to install on each node with all its checks ready.
   script/bmon-update.sh, script/bmon-osinfo.sh
   ```
 
-  The checks are rendered when the zip is downloaded, from the required
+  The checks are rendered when the package is downloaded, from the required
   templates and Admin → Configuration (collector URL and credentials, Bmon-web
   address, interval), with the paths of the install directory. The package page
   shows the link, the install commands
-  (`mkdir -p <dir>; chmod 700 <dir>; cd <dir> && wget … && unzip …;
+  (`mkdir -p <dir>; chmod 700 <dir>; cd <dir> && wget … && tar -xzf …;
   bin/monit -c conf/monitrc -t; bin/monit -c conf/monitrc`, and an `@reboot`
   line added to root's crontab with `crontab -` to start Monit at boot), the files with
   their content and `monit -t`, the number of downloads, and warns when the
@@ -566,7 +567,8 @@ The agent page shows the published version, the one on the agent (*Up to
 date*, *Update pending*), the last install with its output, and the reason of
 the last refused request, refreshed every 5 seconds; the agent list has an Auto-update column. State is
 kept on the agent in `/var/lib/bmon-update/`. Requirements on the agent: `sh`,
-`curl`, `unzip`, `openssl`, `od` (all standard). A deploy is refused when
+`curl`, `tar`, `gzip`, `openssl`, `od` (all standard; `unzip` is no longer
+needed since 0.42.0: the script receives the configuration as a tar.gz). A deploy is refused when
 `monit -t` rejects the checks on the Bmon-web server or required checks are
 missing; it warns when the set has no auto-update check (the agent would stop
 updating itself) or no httpd password. Every deploy, download, install and

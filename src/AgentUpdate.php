@@ -243,6 +243,16 @@ final class AgentUpdate
         return self::sign($key, self::PROTO . "|zip|$monitId|$ts|$version");
     }
 
+    /**
+     * Signature of the tar.gz sent to the scripts that announce the "tar" capability
+     * (no unzip needed on the agent): the release is stored as a zip, so the
+     * tar.gz has its own hash, signed together with the release version.
+     */
+    public static function tgzSignature(string $key, string $monitId, string $ts, string $version, string $tgzSha256): string
+    {
+        return self::sign($key, self::PROTO . "|tgz|$monitId|$ts|$version|$tgzSha256");
+    }
+
     public static function zipOf(int $releaseId): string
     {
         return (string) Db::value('SELECT zip FROM agent_releases WHERE id = ?', [$releaseId]);
