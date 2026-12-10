@@ -93,7 +93,8 @@ $base = $p['base_dir'] ?: '/usr/local/monit';
       <input id="ca_file" name="ca_file" type="text" maxlength="200" value="<?= e($p['ca_file'] ?? '') ?>" spellcheck="false"
              placeholder="/etc/pki/tls/certs/ca-bundle.crt"<?= $err('ca_file') ?>>
       <?php $field = 'ca_file'; require __DIR__ . '/../../partials/field_error.php' ?>
-      <p class="hint">For Monit to verify the collector's certificate (Monit 6.1 always does). Needed when the Monit binary does not
+      <p class="hint">Written in <span class="mono">conf/monitrc</span> as <span class="mono">set ssl { cacertificatefile: … }</span>,
+        for Monit to verify the collector's certificate (Monit 6.1 always does). Needed when the Monit binary does not
         find the CA certificates by itself, e.g. the mmonit.com binary on CentOS/RHEL: <span class="mono">/etc/pki/tls/certs/ca-bundle.crt</span>.</p>
     </div>
   </div>
@@ -120,7 +121,7 @@ $base = $p['base_dir'] ?: '/usr/local/monit';
       <?php foreach ($built['checks'] as $c): ?><li>conf.d/<?= e($c['file']) ?></li><?php endforeach ?>
       <?php foreach ($built['scripts'] as $s): ?><li>script/<?= e($s['name']) ?></li><?php endforeach ?>
     </ul>
-    <details><summary>conf/monitrc</summary><pre class="config-preview"><?= e(AgentPackages::monitrc($base)) ?></pre></details>
+    <details><summary>conf/monitrc</summary><pre class="config-preview"><?= e(AgentPackages::monitrc($base, (string) ($p['ca_file'] ?? ''))) ?></pre></details>
     <?php foreach ($built['checks'] as $c): ?>
       <details><summary>conf.d/<?= e($c['file']) ?></summary><pre class="config-preview"><?= e(preg_replace('/(allow\s+[A-Za-z0-9._-]+:)"[^"]*"/', '$1"••••••"', preg_replace('#(https?://[^:/@\s]+:)[^@\s]+@#', '$1••••••@', $c['config']))) ?></pre></details>
     <?php endforeach ?>

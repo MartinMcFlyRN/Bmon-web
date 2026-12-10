@@ -1,11 +1,17 @@
 # Changelog
 
+## 0.41.1 — 2026-12-10
+
+No migrations.
+
+- Monit Installer: the *CA certificates file* of a package is written in `conf/monitrc` as a `set ssl { cacertificatefile: … }` block (before it was only in the Reporting to Bmon check of the zip); the preview of monitrc on the package page shows it too. The Reporting check of the package no longer repeats it
+
 ## 0.41.0 — 2026-12-10
 
 **Run `bin/bmon-web migrate` after upgrading** (column `agent_packages.ca_file`).
 
 - **Reporting to Bmon**: new optional field **CA certificates file**, written as `set ssl { cacertificatefile: … }`. Monit 6.1 always verifies the collector's certificate, and the Monit binary from mmonit.com does not find the CA certificates of CentOS/RHEL by itself ("unable to get local issuer certificate"): there set `/etc/pki/tls/certs/ca-bundle.crt`. Empty = Monit's default, as before
-- **Monit Installer**: the same setting per package (*CA certificates file*), used in the Reporting to Bmon check of the zip
+- **Monit Installer**: the same setting per package (*CA certificates file*), written in conf/monitrc of the zip (since 0.41.1)
 - Monit Installer → *Install on a new server*: the zip is removed with `rm -f`, so `rm` never asks for confirmation (e.g. with the `rm -i` alias of CentOS/RHEL root)
 
 ## 0.40.0 — 2026-12-09
