@@ -680,3 +680,5 @@ button.seg:last-child { border-right: 0; }
 .gear-link { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 6px;
   color: var(--muted); border: 1px solid var(--border); background: #fff; }
 .gear-link:hover, .gear-link:focus-visible { color: var(--accent-dark); border-color: var(--accent); }
+.autorefresh-state { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.autorefresh-state.paused { color: #9a6700; }

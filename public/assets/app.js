@@ -9,13 +9,20 @@ document.addEventListener('submit', (ev) => {
 });
 
 // Auto-refresh selector: <select data-autorefresh> with values in seconds (0 = off).
-// The choice is remembered per browser; the page reloads only while it is visible,
-// the user is not typing and no "All values" panel is open.
+// The choice is remembered per browser. The deadline is measured on the clock (checked every
+// second), not with one long timer: browsers slow down or freeze the timers of background tabs
+// and of a sleeping computer, so a page coming back is reloaded at once if it is overdue. A page
+// restored from the back/forward cache (old content) is reloaded too. The reload waits while the
+// user is typing or an "All values"/edit panel is open, and says so ("paused").
 document.addEventListener('DOMContentLoaded', () => {
   const sel = document.querySelector('select[data-autorefresh]');
   if (!sel) return;
   const key = 'bmon.autorefresh';
-  let timer = null;
+  let loadedAt = Date.now();
+  const state = document.createElement('span');
+  state.className = 'autorefresh-state';
+  sel.insertAdjacentElement('afterend', state);
+  const hhmmss = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
   const read = () => {
     let v = null;
@@ -24,23 +31,43 @@ document.addEventListener('DOMContentLoaded', () => {
     return [...sel.options].some((o) => o.value === v) ? v : '0';
   };
   const save = (v) => { try { localStorage.setItem(key, v); } catch (e) { /* storage disabled */ } };
-
-  const schedule = () => {
-    clearTimeout(timer);
-    const seconds = parseInt(sel.value, 10) || 0;
-    if (seconds <= 0) return;
-    timer = setTimeout(() => {
-      const el = document.activeElement;
-      const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
-      if (document.hidden || typing || document.querySelector('details[open]')) { schedule(); return; }
-      window.location.reload();
-    }, seconds * 1000);
+  const seconds = () => parseInt(sel.value, 10) || 0;
+  const blocker = () => {
+    const el = document.activeElement;
+    if (el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes(el.type)))) return 'typing';
+    if (document.querySelector('main details[open], .content details[open]')) return 'panel open';
+    return '';
+  };
+  const reload = () => {
+    state.textContent = '· refreshing…';
+    window.location.reload();
+  };
+  const tick = () => {
+    const secs = seconds();
+    if (secs <= 0) { state.textContent = ''; state.title = ''; return; }
+    state.title = 'Page loaded at ' + hhmmss(loadedAt);
+    if (document.hidden || Date.now() - loadedAt < secs * 1000) {
+      state.textContent = '· ' + hhmmss(loadedAt);
+      state.classList.remove('paused');
+      return;
+    }
+    const why = blocker();
+    if (why) {
+      state.textContent = '· paused (' + why + ')';
+      state.classList.add('paused');
+      return;
+    }
+    reload();
   };
 
   sel.value = read();
-  sel.addEventListener('change', () => { save(sel.value); schedule(); sel.blur(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
-  schedule();
+  sel.addEventListener('change', () => { save(sel.value); sel.blur(); tick(); });
+  document.addEventListener('visibilitychange', tick);
+  window.addEventListener('focus', tick);
+  // back/forward cache: the page shown is the old one, with its old time
+  window.addEventListener('pageshow', (ev) => { if (ev.persisted && seconds() > 0) reload(); });
+  setInterval(tick, 1000);
+  tick();
 });
 
 // Reachability of Monit httpd on the host page: <dd data-monit-check="/status/ID/monit-check">

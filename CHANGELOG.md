@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.44.4 — 2026-12-11
+
+No migrations.
+
+- **Auto-refresh more reliable** (Dashboard, Status, host page): the time of the next reload is measured on the clock and checked every second, instead of one long timer that browsers slow down or freeze in background tabs and while the computer sleeps; a page coming back to the foreground is reloaded at once if it is overdue. A page shown again by Back/Forward from the browser's back/forward cache (old content) is reloaded. Next to the selector: the time the page was loaded, or *paused (typing / panel open)* when the reload is waiting; only panels inside the page pause it
+
 ## 0.44.3 — 2026-12-11
 
 No migrations.
