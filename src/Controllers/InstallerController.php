@@ -77,6 +77,49 @@ final class InstallerController
         redirect("/agentconf/installer/$id");
     }
 
+    /** POST /agentconf/installer/{id}/duplicate: a copy to change a little (new link). */
+    public function duplicate(int $id): never
+    {
+        $p = AgentPackages::find($id) ?? throw new HttpException(404, 'Package not found.');
+        try {
+            $new = AgentPackages::duplicate($id, (string) Auth::user()['username']);
+        } catch (\RuntimeException $e) {
+            flash('error', 'Cannot duplicate the package: ' . $e->getMessage());
+            redirect("/agentconf/installer/$id");
+        }
+        $copy = AgentPackages::find($new);
+        Audit::log('agentconf.pkg_duplicate', "{$p['name']} (id $id) → {$copy['name']} (id $new)");
+        flash('success', "Copy of “{$p['name']}” created, with its own link: change what you need and save.");
+        redirect("/agentconf/installer/$new");
+    }
+
+    /** POST /agentconf/installer/{id}/monitrc: save the monitrc edited by hand, or restore the generated one. */
+    public function monitrc(int $id): string
+    {
+        $p = AgentPackages::find($id) ?? throw new HttpException(404, 'Package not found.');
+        $by = (string) Auth::user()['username'];
+        if (($_POST['action'] ?? '') === 'reset') {
+            AgentPackages::saveMonitrc($id, null, $by);
+            Audit::log('agentconf.pkg_monitrc', "{$p['name']} (id $id): generated monitrc restored");
+            flash('success', 'The package uses the generated monitrc again.');
+            redirect("/agentconf/installer/$id#monitrc");
+        }
+        $rc = AgentPackages::normalizeMonitrc(is_string($_POST['monitrc'] ?? null) ? $_POST['monitrc'] : '');
+        if ($rc === AgentPackages::monitrcGenerated($p)) {
+            AgentPackages::saveMonitrc($id, null, $by);   // same as the generated one: nothing to keep
+            flash('success', 'The monitrc is the same as the generated one: the package keeps using the generated monitrc.');
+            redirect("/agentconf/installer/$id#monitrc");
+        }
+        if ($errors = AgentPackages::validateMonitrc($p, $rc)) {
+            http_response_code(422);
+            return $this->form($id, ['httpd_password' => '', 'httpd_port' => (string) $p['httpd_port']] + $p, [], ['text' => $rc, 'errors' => $errors]);
+        }
+        AgentPackages::saveMonitrc($id, $rc, $by);
+        Audit::log('agentconf.pkg_monitrc', "{$p['name']} (id $id): monitrc edited");
+        flash('success', 'monitrc saved: the next downloads of this package use it. Servers already installed are not changed.');
+        redirect("/agentconf/installer/$id#monitrc");
+    }
+
     public function delete(int $id): never
     {
         $p = AgentPackages::find($id) ?? throw new HttpException(404, 'Package not found.');
@@ -187,7 +230,7 @@ final class InstallerController
         return ['bytes' => (string) file_get_contents($u['tmp_name']), 'name' => mb_substr(basename((string) $u['name']), 0, 200), 'info' => ''];
     }
 
-    private function form(?int $id, array $p, array $errors = []): string
+    private function form(?int $id, array $p, array $errors = [], ?array $rcEdit = null): string
     {
         $built = null;
         $url = null;
@@ -195,7 +238,8 @@ final class InstallerController
             $full = AgentPackages::find($id);
             try {
                 $built = AgentPackages::checks($full);
-                $built['syntax'] = $built['errors'] ? null : AgentChecks::syntaxCheck(array_column($built['checks'], 'config', 'name'));
+                $built['syntax'] = $built['errors'] ? null
+                    : AgentChecks::syntaxCheck(array_column($built['checks'], 'config', 'name'), AgentPackages::monitrcOf($full), $full['base_dir']);
             } catch (\RuntimeException $ex) {
                 $built = ['checks' => [], 'scripts' => [], 'errors' => [$ex->getMessage()], 'syntax' => null];
             }
@@ -206,6 +250,7 @@ final class InstallerController
             'id' => $id, 'p' => $p, 'errors' => $errors, 'built' => $built, 'url' => $url,
             'mismatches' => AgentPackages::mismatches($p['base_dir'] ?: '/usr/local/monit'),
             'encrypted' => AgentPackages::encrypted(),
+            'full' => $full ?? null, 'rcEdit' => $rcEdit,
         ]);
     }
 }

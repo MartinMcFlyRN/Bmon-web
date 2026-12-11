@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.43.0 — 2026-12-11
+
+**Run `bin/bmon-web migrate` after upgrading** (columns `agent_packages.monitrc_*`).
+
+- **Monit Installer → Duplicate**: copy of a package with its own link (name "… (copy)"); binary, certificate, httpd credentials (encrypted again for the copy), CA file and monitrc are copied, downloads start from zero
+- **Monit Installer → edit conf/monitrc** for one package (*Contents of the package* → conf/monitrc): saved only if it keeps `include <dir>/conf.d/*.conf` and `monit -t` accepts it together with the checks of the package. Shown as *edited*, with who and when, the generated version for comparison, a notice when the generated one has changed since the edit, and *Restore generated*. Saving text identical to the generated one keeps the generated monitrc
+
 ## 0.42.1 — 2026-12-10
 
 No migrations.

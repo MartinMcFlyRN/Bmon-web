@@ -661,3 +661,5 @@ button.seg:last-child { border-right: 0; }
 .ch-tip { position: absolute; top: -6px; padding: 3px 8px; border-radius: 4px; background: var(--topbar); color: #fff;
   font-size: 12px; white-space: nowrap; pointer-events: none; transform: translateY(-100%); }
 @media (max-width: 640px) { .charts { grid-template-columns: 1fr; } }
+#monitrc .form-actions { margin: 8px 0; }
+#monitrc details { margin-top: 8px; }

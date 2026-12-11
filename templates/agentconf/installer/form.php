@@ -1,5 +1,5 @@
 <?php
-/** @var int|null $id @var array $p @var array $errors @var array|null $built @var string|null $url @var array $mismatches @var bool $encrypted */
+/** @var int|null $id @var array $p @var array $errors @var array|null $built @var string|null $url @var array $mismatches @var bool $encrypted @var array|null $full @var array|null $rcEdit */
 use Bmon\Web\AgentPackages;
 
 $err = static fn (string $f): string => !empty($errors[$f]) ? ' aria-invalid="true" aria-describedby="' . e($f) . '-error"' : '';
@@ -11,6 +11,14 @@ $base = $p['base_dir'] ?: '/usr/local/monit';
     <p class="crumbs"><a href="<?= e(url('/agentconf')) ?>">Agent</a> / <a href="<?= e(url('/agentconf/installer')) ?>">Monit Installer</a> /</p>
     <h1><?= $id === null ? 'Add package' : e($p['name']) ?></h1>
   </div>
+  <?php if ($id !== null): ?>
+  <div class="head-actions">
+    <form method="post" action="<?= e(url('/agentconf/installer/' . $id . '/duplicate')) ?>"
+          data-confirm="Create a copy of “<?= e($p['name']) ?>”? It gets its own link; binary, certificate, password and monitrc are copied.">
+      <?= csrf_field() ?><button type="submit" class="btn">Duplicate</button>
+    </form>
+  </div>
+  <?php endif ?>
 </div>
 
 <?php if ($url !== null): ?>
@@ -121,7 +129,42 @@ $base = $p['base_dir'] ?: '/usr/local/monit';
       <?php foreach ($built['checks'] as $c): ?><li>conf.d/<?= e($c['file']) ?></li><?php endforeach ?>
       <?php foreach ($built['scripts'] as $s): ?><li>script/<?= e($s['name']) ?></li><?php endforeach ?>
     </ul>
-    <details><summary>conf/monitrc</summary><pre class="config-preview"><?= e(AgentPackages::monitrc($base, (string) ($p['ca_file'] ?? ''))) ?></pre></details>
+    <?php
+      $custom = ($full['monitrc_custom'] ?? null) !== null;
+      $rcText = $rcEdit['text'] ?? AgentPackages::monitrcOf($full);
+    ?>
+    <details id="monitrc"<?= $rcEdit !== null ? ' open' : '' ?>>
+      <summary>conf/monitrc <?php if ($custom): ?><span class="badge badge-warn">edited</span><?php endif ?></summary>
+      <?php if ($rcEdit !== null): ?>
+        <div class="alert alert-error">Not saved: <?php foreach ($rcEdit['errors'] as $m): ?><pre class="small"><?= e($m) ?></pre><?php endforeach ?></div>
+      <?php endif ?>
+      <?php if ($custom): ?>
+        <p class="hint">Edited by <?= e((string) $full['monitrc_custom_by']) ?> on <?= e(fmt_dt((string) $full['monitrc_custom_at'])) ?>:
+          only this package uses it. It no longer follows the install directory and the CA file of the form.</p>
+        <?php if (!AgentPackages::monitrcIncludesChecks((string) $full['monitrc_custom'], $base)): ?>
+          <div class="alert alert-error">It does not include <span class="mono"><?= e($base) ?>/conf.d/*.conf</span> (install directory changed?): fix it or restore the generated one.</div>
+        <?php elseif (AgentPackages::monitrcOutdated($full)): ?>
+          <div class="alert alert-info">The generated monitrc changed since the edit (install directory, CA file or a new Bmon-web): compare it below.</div>
+        <?php endif ?>
+      <?php else: ?>
+        <p class="hint">Generated from the install directory and the CA file. Edit it to change it for this package only
+          (e.g. <span class="mono">set daemon</span>, <span class="mono">set mailserver</span>, <span class="mono">set alert</span>);
+          the <span class="mono">include <?= e($base) ?>/conf.d/*.conf</span> line is required. The deploys of the agents do not change monitrc.</p>
+      <?php endif ?>
+      <form method="post" action="<?= e(url('/agentconf/installer/' . $id . '/monitrc')) ?>">
+        <?= csrf_field() ?>
+        <textarea name="monitrc" rows="<?= max(10, min(40, substr_count($rcText, "\n") + 3)) ?>" class="code" spellcheck="false" aria-label="monitrc"><?= e($rcText) ?></textarea>
+        <div class="form-actions">
+          <button type="submit" name="action" value="save" class="btn btn-primary">Save monitrc</button>
+          <?php if ($custom): ?>
+            <button type="submit" name="action" value="reset" class="btn" data-confirm-click="Discard the edits and use the generated monitrc again?">Restore generated</button>
+          <?php endif ?>
+        </div>
+      </form>
+      <?php if ($custom): ?>
+        <details><summary class="small">Generated monitrc</summary><pre class="config-preview"><?= e(AgentPackages::monitrcGenerated($full)) ?></pre></details>
+      <?php endif ?>
+    </details>
     <?php foreach ($built['checks'] as $c): ?>
       <details><summary>conf.d/<?= e($c['file']) ?></summary><pre class="config-preview"><?= e(preg_replace('/(allow\s+[A-Za-z0-9._-]+:)"[^"]*"/', '$1"••••••"', preg_replace('#(https?://[^:/@\s]+:)[^@\s]+@#', '$1••••••@', $c['config']))) ?></pre></details>
     <?php endforeach ?>

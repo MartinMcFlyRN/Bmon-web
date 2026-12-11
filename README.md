@@ -342,6 +342,15 @@ the agents, to install on each node with all its checks ready.
   script/bmon-update.sh, script/bmon-osinfo.sh
   ```
 
+  **Duplicate** (on the package page) makes a copy with its own link: binary,
+  certificate, httpd user and password, CA file and monitrc are copied, so a
+  variant needs only the changes. **conf/monitrc can be edited** for one package
+  under *Contents of the package*: the `include <dir>/conf.d/*.conf` line is
+  required and `monit -t` must accept it with the checks of the package. An
+  edited monitrc no longer follows the install directory and the CA file (the
+  page says when the generated one changed); *Restore generated* goes back.
+  The deploys of the agents never change monitrc.
+
   The checks are rendered when the package is downloaded, from the required
   templates and Admin → Configuration (collector URL and credentials, Bmon-web
   address, interval), with the paths of the install directory. The package page

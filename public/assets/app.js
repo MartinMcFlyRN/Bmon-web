@@ -1,6 +1,8 @@
-// Confirmation for destructive forms: <form data-confirm="Are you sure?">
+// Confirmation for destructive forms: <form data-confirm="Are you sure?">, or for one
+// button of a form: <button type="submit" data-confirm-click="Are you sure?">
 document.addEventListener('submit', (ev) => {
-  const msg = ev.target.dataset && ev.target.dataset.confirm;
+  const btn = ev.submitter;
+  const msg = (btn && btn.dataset && btn.dataset.confirmClick) || (ev.target.dataset && ev.target.dataset.confirm);
   if (msg && !window.confirm(msg)) {
     ev.preventDefault();
   }

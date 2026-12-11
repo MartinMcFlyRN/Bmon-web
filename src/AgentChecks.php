@@ -299,9 +299,11 @@ final class AgentChecks
     /**
      * Runs `monit -t` on a set of snippets, as they would be installed together.
      * @param array<string,string> $snippets name => config
+     * @param string|null $monitrc a whole monitrc to check with them (Monit Installer), whose
+     *        paths under $base are moved to the temporary directory; null = a minimal one
      * @return array{ok:bool|null,output:string} ok null = monit not available
      */
-    public static function syntaxCheck(array $snippets): array
+    public static function syntaxCheck(array $snippets, ?string $monitrc = null, string $base = ''): array
     {
         // newer Monit refuses "every N cycles" (deprecated): caught here even when the
         // monit of this server is older or missing
@@ -314,14 +316,14 @@ final class AgentChecks
                 }
             }
         }
-        $result = self::runSyntaxCheck($snippets);
+        $result = self::runSyntaxCheck($snippets, $monitrc, $base);
         if ($deprecated) {
             $result = ['ok' => false, 'output' => trim(implode("\n", $deprecated) . "\n" . $result['output'])];
         }
         return $result;
     }
 
-    private static function runSyntaxCheck(array $snippets): array
+    private static function runSyntaxCheck(array $snippets, ?string $monitrc = null, string $base = ''): array
     {
         $bin = self::monitBinary();
         if ($bin === null) {
@@ -355,7 +357,13 @@ final class AgentChecks
                 );
                 file_put_contents("$dir/conf.d/" . self::fileName($name), $config);
             }
-            $rc = "set daemon 60\nset idfile $dir/monit.id\nset statefile $dir/monit.state\ninclude $dir/conf.d/*\n";
+            if ($monitrc === null) {
+                $rc = "set daemon 60\nset idfile $dir/monit.id\nset statefile $dir/monit.state\ninclude $dir/conf.d/*\n";
+            } else {
+                // the package's own monitrc: its directory becomes the temporary one
+                $rc = $base !== '' ? str_replace(["$base/conf.d/", "$base/"], ["$dir/conf.d/", "$dir/"], $monitrc) : $monitrc;
+                $rc = preg_replace('/\b(pemfile|pemchain|pemkey|clientpemfile)(\s*:?\s*)(?:"[^"]*"|[^\s,}]+)/i', '$1$2"' . $pem . '"', $rc);
+            }
             file_put_contents("$dir/monitrc", $rc);
             chmod("$dir/monitrc", 0600);
 
@@ -376,18 +384,22 @@ final class AgentChecks
             $out = preg_replace('/^.*: Program does not exist: .*$\n?/m', '', $out);
             $out = preg_replace('/^\s*(New Monit id: .*|Stored in .*)$\n?/m', '', $out);
             // an incomplete statement at the end of a file is reported on the include line
-            $out = preg_replace('/^monitrc:\d+: /m', 'end of a file (incomplete statement?): ', $out);
+            if ($monitrc === null) {
+                $out = preg_replace('/^monitrc:\d+: /m', 'end of a file (incomplete statement?): ', $out);
+            }
             return ['ok' => $code === 0, 'output' => trim($out)];
         } finally {
-            foreach (glob("$dir/conf.d/*") ?: [] as $f) {
-                @unlink($f);
-            }
-            foreach (glob("$dir/*") ?: [] as $f) {
-                @unlink($f);
-            }
-            @rmdir("$dir/conf.d");
-            @rmdir($dir);
+            self::removeTree($dir);
         }
+    }
+
+    private static function removeTree(string $dir): void
+    {
+        foreach (array_diff(scandir($dir) ?: [], ['.', '..']) as $f) {
+            $path = "$dir/$f";
+            is_dir($path) && !is_link($path) ? self::removeTree($path) : @unlink($path);
+        }
+        @rmdir($dir);
     }
 
     /**

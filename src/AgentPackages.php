@@ -168,6 +168,118 @@ final class AgentPackages
             . "include $base/conf.d/*.conf\n";
     }
 
+    /** The generated monitrc of a package (from its directory and CA file). */
+    public static function monitrcGenerated(array $pkg): string
+    {
+        return self::monitrc($pkg['base_dir'], (string) ($pkg['ca_file'] ?? ''));
+    }
+
+    /** The monitrc that goes in the package: edited by hand, else the generated one. */
+    public static function monitrcOf(array $pkg): string
+    {
+        return ($pkg['monitrc_custom'] ?? null) !== null ? (string) $pkg['monitrc_custom'] : self::monitrcGenerated($pkg);
+    }
+
+    /** Edited monitrc whose generated version changed since the edit (directory, CA file, new Bmon-web). */
+    public static function monitrcOutdated(array $pkg): bool
+    {
+        return ($pkg['monitrc_custom'] ?? null) !== null && (string) ($pkg['monitrc_generated'] ?? '') !== self::monitrcGenerated($pkg);
+    }
+
+    /** "include <dir>/conf.d/*.conf" is there: without it the checks (and the auto-update) are not loaded. */
+    public static function monitrcIncludesChecks(string $rc, string $base): bool
+    {
+        $d = preg_quote($base . '/conf.d/', '/');
+        return (bool) preg_match('/^\s*include\s+"?' . $d . '\*(\.conf)?"?\s*$/mi', $rc);
+    }
+
+    /**
+     * Checks a monitrc written by hand for a package: errors (empty = valid).
+     * @return list<string>
+     */
+    public static function validateMonitrc(array $pkg, string $rc): array
+    {
+        $e = [];
+        if (trim($rc) === '') {
+            return ['The monitrc is empty: use "Restore generated" to go back to the generated one.'];
+        }
+        if (strlen($rc) > 65536) {
+            $e[] = 'Too long (max 64 KB).';
+        }
+        if (str_contains($rc, "\0")) {
+            $e[] = 'Binary characters are not allowed.';
+        }
+        if (!self::monitrcIncludesChecks($rc, $pkg['base_dir'])) {
+            $e[] = "The line \"include {$pkg['base_dir']}/conf.d/*.conf\" is required: it loads the checks of the package and the ones deployed later.";
+        }
+        if ($e) {
+            return $e;
+        }
+        $c = self::checks($pkg);
+        if ($c['errors']) {
+            return [];   // the checks cannot be rendered: shown on the page, monitrc not checkable
+        }
+        $syntax = AgentChecks::syntaxCheck(array_column($c['checks'], 'config', 'name'), $rc, $pkg['base_dir']);
+        if ($syntax['ok'] === false) {
+            $e[] = 'monit -t rejects it: ' . $syntax['output'];
+        }
+        return $e;
+    }
+
+    /** Saves a monitrc written by hand, or null to go back to the generated one. */
+    public static function saveMonitrc(int $id, ?string $rc, string $by): void
+    {
+        $pkg = self::find($id) ?? throw new \RuntimeException('Package not found.');
+        if ($rc === null) {
+            Db::exec('UPDATE agent_packages SET monitrc_custom = NULL, monitrc_generated = NULL, monitrc_custom_at = NULL, monitrc_custom_by = NULL,
+                             updated_at = ?, updated_by = ? WHERE id = ?', [now_utc(), $by, $id]);
+            return;
+        }
+        Db::exec('UPDATE agent_packages SET monitrc_custom = ?, monitrc_generated = ?, monitrc_custom_at = ?, monitrc_custom_by = ?,
+                         updated_at = ?, updated_by = ? WHERE id = ?',
+            [$rc, self::monitrcGenerated($pkg), now_utc(), $by, now_utc(), $by, $id]);
+    }
+
+    /** Normalized text of a monitrc from a textarea. */
+    public static function normalizeMonitrc(string $rc): string
+    {
+        $rc = str_replace(["\r\n", "\r"], "\n", $rc);
+        return rtrim($rc) . "\n";
+    }
+
+    /**
+     * Copy of a package (new link, no downloads): everything else the same, also
+     * the monitrc edited by hand. The secrets are bound to the id: sealed again.
+     */
+    public static function duplicate(int $id, string $by): int
+    {
+        $p = self::find($id) ?? throw new \RuntimeException('Package not found.');
+        $base = mb_substr($p['name'], 0, 56);
+        $name = "$base (copy)";
+        for ($n = 2; Db::one('SELECT id FROM agent_packages WHERE name = ?', [$name]) !== null; $n++) {
+            $name = "$base (copy $n)";
+        }
+        // decrypted first: if the key changed, nothing is created
+        $pem = self::open($p['pem'], 'pkg-pem-' . $p['id']);
+        $password = self::open($p['httpd_password'], 'pkg-httpd-' . $p['id']);
+        $now = now_utc();
+        $new = Db::insert(
+            'INSERT INTO agent_packages (name, base_dir, monit_bin, monit_bin_name, monit_bin_sha256, monit_bin_info, pem, pem_info,
+                                         httpd_user, httpd_password, httpd_port, ca_file, monitrc_custom, monitrc_generated,
+                                         monitrc_custom_at, monitrc_custom_by, token, created_at, updated_at, updated_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$name, $p['base_dir'], $p['monit_bin'], $p['monit_bin_name'], $p['monit_bin_sha256'], $p['monit_bin_info'], '', $p['pem_info'],
+                $p['httpd_user'], '', $p['httpd_port'], $p['ca_file'], $p['monitrc_custom'], $p['monitrc_generated'],
+                $p['monitrc_custom_at'], $p['monitrc_custom_by'], self::newToken(), $now, $now, $by]
+        );
+        Db::exec('UPDATE agent_packages SET pem = ?, httpd_password = ? WHERE id = ?', [
+            self::seal($pem, "pkg-pem-$new"),
+            self::seal($password, "pkg-httpd-$new"),
+            $new,
+        ]);
+        return $new;
+    }
+
     /**
      * The three required checks rendered for the install directory.
      * @return array{checks:list<array{file:string,config:string}>,scripts:list<array{name:string,content:string}>,errors:list<string>}
@@ -229,7 +341,7 @@ final class AgentPackages
         }
         $tar = new TarWriter();
         $tar->add('bin/monit', (string) $pkg['monit_bin'], null, 0755);
-        $tar->add('conf/monitrc', self::monitrc($pkg['base_dir'], (string) ($pkg['ca_file'] ?? '')), null, 0600);
+        $tar->add('conf/monitrc', self::monitrcOf($pkg), null, 0600);
         $tar->add('conf/monit.pem', self::open($pkg['pem'], 'pkg-pem-' . $pkg['id']), null, 0600);
         foreach ($c['checks'] as $ch) {
             $tar->add('conf.d/' . $ch['file'], "# Generated by Bmon-web (Agent → Monit Installer, package {$pkg['name']})\n\n" . $ch['config'], null, 0600);

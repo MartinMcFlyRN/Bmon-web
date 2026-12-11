@@ -76,6 +76,8 @@ final class App
         $r->post('/agentconf/installer/{id}', [InstallerController::class, 'update'], 'admin');
         $r->post('/agentconf/installer/{id}/relink', [InstallerController::class, 'regenerate'], 'admin');
         $r->post('/agentconf/installer/{id}/delete', [InstallerController::class, 'delete'], 'admin');
+        $r->post('/agentconf/installer/{id}/duplicate', [InstallerController::class, 'duplicate'], 'admin');
+        $r->post('/agentconf/installer/{id}/monitrc', [InstallerController::class, 'monitrc'], 'admin');
         $r->get('/pkg/{token}', [InstallerController::class, 'download'], 'public');
         $r->get('/agentconf/groups', [GroupChecksController::class, 'index'], 'admin');
         $r->get('/agentconf/groups/new', [GroupChecksController::class, 'newGroup'], 'admin');
