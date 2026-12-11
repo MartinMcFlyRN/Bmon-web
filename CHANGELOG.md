@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.44.3 — 2026-12-11
+
+No migrations.
+
+- Status → host: a **gear** at the top right (administrators) opens the configuration of the agent (`/agentconf/<id>`)
+
 ## 0.44.2 — 2026-12-11
 
 No migrations.
