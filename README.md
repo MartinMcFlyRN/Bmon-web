@@ -42,7 +42,7 @@ Composer dependencies: copy the files, configure, run the migrations.
 - **Service actions** (administrators): on the host page every service has Start, Stop, Restart and Monitor/Unmonitor, sent to the Monit agent of the host like M/Monit does. See [Service actions](#service-actions).
 - **No notify** (administrators): in the same Action menu, mute the Slack notifications of a service for 1 hour, 4 hours, 24 hours, 7 days or until enabled again; it is marked on the host page and listed in Status → *services with notifications off*. Bmon-collector 0.9.0 reads them with `BMON_MUTES_TABLE=<database of Bmon-web>.service_mutes` (and `GRANT SELECT` on that table to its database user): no "service failed" for a muted service, nor the "service OK" of a failure that was not notified. Events are still recorded and shown here.
 - **Slack report** from the command line: `bin/bmon-web report:slack` posts the failing services of this moment to a Slack channel. See [Slack report](#slack-report).
-- **AgentConf** (administrators): prepare the Monit checks of each agent from 27 templates, edit them, check them with `monit -t` and download them as a zip for `/etc/monit/conf.d/`. See [AgentConf](#agentconf).
+- **AgentConf** (administrators): prepare the Monit checks of each agent from 27 templates, edit them, check them with `monit -t` and download them as a tar.gz for `/etc/monit/conf.d/`. See [AgentConf](#agentconf).
 
 
 ## Layout
