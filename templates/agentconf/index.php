@@ -59,8 +59,8 @@ $th = static fn (string $key, string $label, string $class = ''): string
   <span class="muted small">Select agents to deploy their configuration, update their Monit binary or delete the offline ones.</span>
 </form>
 <table class="table">
-  <thead><tr><th class="col-check"><input type="checkbox" data-bulk-all form="bulk" aria-label="Select all agents in the list" title="Select all agents in the list"></th><?= $th('agent', 'Agent') . $th('address', 'Address') . $th('monit', 'Monit') . $th('services', 'Reported services', 'num')
-    . $th('checks', 'Bmon checks', 'num') . '<th class="col-icon" title="System check (bmon-system.conf): CPU, load, memory and swap charts">Charts</th>' . $th('update', 'Auto-update') . $th('seen', 'Last report') ?></tr></thead>
+  <thead><tr><th class="col-check"><input type="checkbox" data-bulk-all form="bulk" aria-label="Select all agents in the list" title="Select all agents in the list"></th><?= $th('agent', 'Agent') . $th('address', 'Address') . $th('monit', 'Monit') . $th('services', 'Services', 'num')
+    . $th('checks', 'Checks', 'num') . '<th class="col-icon" title="System check (bmon-system.conf): CPU, load, memory and swap charts">Charts</th>' . $th('update', 'Auto-update') . $th('seen', 'Last report') ?></tr></thead>
   <tbody>
   <?php foreach ($agents as $a):
       $c = $counts[(int) $a['id']] ?? null; ?>

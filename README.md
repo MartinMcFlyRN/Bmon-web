@@ -44,7 +44,6 @@ Composer dependencies: copy the files, configure, run the migrations.
 - **Slack report** from the command line: `bin/bmon-web report:slack` posts the failing services of this moment to a Slack channel. See [Slack report](#slack-report).
 - **AgentConf** (administrators): prepare the Monit checks of each agent from 27 templates, edit them, check them with `monit -t` and download them as a zip for `/etc/monit/conf.d/`. See [AgentConf](#agentconf).
 
-Coming next: Reports.
 
 ## Layout
 
@@ -292,7 +291,7 @@ the first samples arrive, the dashboard shows the cron line to add.
 
 ## Agent charts
 
-Status → the *Charts* column (or *Charts* on the host page) shows
+Status → the *Charts* column (or *Charts* in the Host box of the host page) shows
 CPU usage, load average (1 minute, with its CPUs as a dashed line), memory and
 swap used of the agent over 6 hours, 24 hours, 7 days or 30 days. The values
 come from the **system check** that its Monit reports (template "System"):

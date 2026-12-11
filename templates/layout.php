@@ -25,7 +25,6 @@ $tab = static fn (string $id): string => $nav === $id ? ' class="active" aria-cu
   <nav class="tabs" aria-label="Main">
     <a href="<?= e(url('/')) ?>"<?= $tab('dashboard') ?>>Dashboard</a>
     <a href="<?= e(url('/status')) ?>"<?= $tab('status') ?>>Status</a>
-    <span class="tab-soon" title="Coming soon">Reports</span>
     <?php if ($isAdmin): ?>
       <?php $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
             $sub = static fn (string $p): string => str_starts_with($uri, url($p)) ? ' class="active" aria-current="page"' : '';

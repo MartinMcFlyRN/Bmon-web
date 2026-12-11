@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.44.2 — 2026-12-11
+
+No migrations.
+
+- The **Reports** tab ("coming soon") is removed from the menu
+- Status → host: the charts are opened from a **Charts** row in the *Host* box (instead of the button at the top)
+- Agent → Manage: columns *Reported services* and *Bmon checks* renamed **Services** and **Checks**
+
 ## 0.44.1 — 2026-12-11
 
 No migrations.

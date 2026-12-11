@@ -26,9 +26,6 @@ $th = static fn (string $key, string $label, string $class = ''): string
     </h1>
   </div>
   <div class="head-actions">
-    <?php if (array_filter($services, static fn ($s) => (int) $s['type'] === 5)): ?>
-      <a class="btn" href="<?= e(url('/status/' . $host['id'] . '/charts')) ?>"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 15l4-5 3 3 5-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Charts</a>
-    <?php endif ?>
     <?= autorefresh_control() ?>
   </div>
 </div>
@@ -102,6 +99,9 @@ $th = static fn (string $key, string $label, string $class = ''): string
       <dt><?= $osInfo !== null ? 'Kernel' : 'System' ?></dt><dd><?= e(trim($host['os_name'] . ' ' . $host['os_release']) ?: '—') ?> <span class="muted"><?= e($host['machine']) ?></span></dd>
       <dt>Kernel build</dt><dd class="small"><?= e($host['os_version'] ?: '—') ?></dd>
       <dt>CPUs</dt><dd><?= e($host['cpu_count'] ?: '—') ?></dd>
+      <dt>Charts</dt><dd><?php if (array_filter($services, static fn ($s) => (int) $s['type'] === 5)): ?>
+        <a class="charts-link" href="<?= e(url('/status/' . $host['id'] . '/charts')) ?>"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 15l4-5 3 3 5-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> CPU, load, memory, swap</a>
+        <?php else: ?><span class="muted">— no system check</span><?php endif ?></dd>
       <dt>Memory</dt><dd><?= e(fmt_bytes((int) $host['memory_kb'] * 1024)) ?> <span class="muted">· swap <?= e(fmt_bytes((int) $host['swap_kb'] * 1024)) ?></span></dd>
     </dl>
   </section>
