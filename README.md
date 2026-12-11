@@ -289,6 +289,27 @@ kept for 2 days, one per 15 minutes (averages; the CPU maximum too) for 90 days:
 about 3000 + 8600 small rows. `sample --verbose` prints what it recorded. Until
 the first samples arrive, the dashboard shows the cron line to add.
 
+
+## Agent charts
+
+Status → the chart icon next to a host (or *Charts* on the host page) shows
+CPU usage, load average (1 minute, with its CPUs as a dashed line), memory and
+swap used of the agent over 6 hours, 24 hours, 7 days or 30 days. The values
+come from the **system check** that its Monit reports (template "System"):
+the collector keeps only the current values, so the same `bin/bmon-web sample`
+of the cron job above also copies them, with one `INSERT … SELECT` for all the
+agents whose system check is fresh (reported in the last 3 poll intervals,
+at least 3 minutes). No system check, no charts and no icon. Retention as for
+the monitoring server: one row per agent and minute for 2 days, one per 15
+minutes for 90 days (tables `host_samples`, `host_samples_15m`).
+
+Measured with 400 agents: about 10 ms per minute, 0.2 s every 15 minutes for
+the averages and the clean-up, about 100 MB for the 2 days of minutes and
+250 MB for the 90 days of averages. Deleting an offline host deletes its samples.
+
+Agent → **Without system check (N)** lists the agents whose Monit does not
+report a system check (also marked *no system check* in the list).
+
 ## AgentConf
 
 The **AgentConf** menu (administrators only) prepares Monit configurations for

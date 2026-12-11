@@ -36,6 +36,7 @@ final class App
         $r->post('/status/muted/unmute', [StatusController::class, 'unmuteFromList'], 'admin');
         $r->get('/status/{id}', [StatusController::class, 'host']);
         $r->get('/status/{id}/monit-check', [StatusController::class, 'monitCheck']);
+        $r->get('/status/{id}/charts', [StatusController::class, 'charts']);
         $r->post('/status/{id}/action', [StatusController::class, 'action'], 'admin');
         $r->post('/status/{id}/name', [StatusController::class, 'rename'], 'admin');
         $r->post('/status/{id}/notes', [StatusController::class, 'notes'], 'admin');

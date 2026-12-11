@@ -663,3 +663,10 @@ button.seg:last-child { border-right: 0; }
 @media (max-width: 640px) { .charts { grid-template-columns: 1fr; } }
 #monitrc .form-actions { margin: 8px 0; }
 #monitrc details { margin-top: 8px; }
+
+/* Status: link to the charts of a host */
+.chart-icon { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; margin-left: 6px;
+  width: 24px; height: 24px; border-radius: 4px; color: var(--muted); border: 1px solid transparent; }
+.chart-icon:hover, .chart-icon:focus-visible { color: var(--accent-dark); border-color: var(--border); background: #f3f6f4; }
+.head-actions .btn svg { vertical-align: -2px; }
+.btn.btn-active { background: var(--topbar); color: #fff; border-color: var(--topbar); }

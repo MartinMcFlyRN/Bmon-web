@@ -1,21 +1,33 @@
-<?php /** @var array $agents @var array $counts @var bool $all @var int $offlineCount @var string $q @var string $sort @var string $dir @var array $updates @var bool $adv @var array $advFields @var array $unmanaged @var array $monitUpdates */
+<?php /** @var array $agents @var array $counts @var bool $all @var int $offlineCount @var string $q @var string $sort @var string $dir @var array $updates @var bool $adv @var array $advFields @var array $unmanaged @var array $monitUpdates @var array $withSystem @var bool $noSystem @var int $noSystemCount */
 $th = static fn (string $key, string $label, string $class = ''): string
     => sort_th('/agentconf', $key, $label, $sort, $dir, $class);
 ?>
 <div class="page-head">
   <h1>Agent</h1>
+  <div class="head-actions">
+  <?php if ($noSystemCount > 0 || $noSystem): ?>
+  <a class="btn<?= $noSystem ? ' btn-active' : '' ?>" href="<?= e(url('/agentconf') . query_with(['nosystem' => $noSystem ? null : '1'])) ?>"
+     title="Agents whose Monit does not report a system check: they have no charts in Status"<?= $noSystem ? ' aria-pressed="true"' : '' ?>>
+    <?= $noSystem ? 'Show all agents' : 'Without system check (' . e($noSystemCount) . ')' ?>
+  </a>
+  <?php endif ?>
   <?php if ($offlineCount > 0 || !$all): ?>
   <a class="btn" href="<?= e(url('/agentconf') . query_with(['active' => $all ? '1' : null])) ?>">
     <?= $all ? 'Hide offline agents (' . e($offlineCount) . ')' : 'Show also offline agents (' . e($offlineCount) . ')' ?>
   </a>
   <?php endif ?>
+  </div>
 </div>
+<?php if ($noSystem): ?>
+  <div class="alert alert-info">Agents whose Monit does not report a system check (template “System”): no CPU, load, memory and swap charts.
+    Add the check (Agent → the agent → Add check → System) and deploy it.</div>
+<?php endif ?>
 <p class="muted">Prepare the Monit checks of each agent from templates, edit them, and download them as a tar.gz to install in <code><?= e(\Bmon\Web\AgentChecks::monitDir()) ?>/</code>.</p>
 
 <?php $advActive = $adv && implode('', $advFields) !== ''; ?>
 <div class="toolbar">
   <form method="get" action="<?= e(url('/agentconf')) ?>" class="search search-adv<?= $adv ? ' adv-open' : '' ?>" role="search" data-adv-search>
-    <?php foreach (['active', 'sort', 'dir'] as $keep): if (!empty($_GET[$keep]) && is_string($_GET[$keep])): ?>
+    <?php foreach (['active', 'sort', 'dir', 'nosystem'] as $keep): if (!empty($_GET[$keep]) && is_string($_GET[$keep])): ?>
       <input type="hidden" name="<?= e($keep) ?>" value="<?= e($_GET[$keep]) ?>">
     <?php endif; endforeach ?>
     <div class="search-row">
@@ -59,6 +71,7 @@ $th = static fn (string $key, string $label, string $class = ''): string
       <td>
         <?php if ($a['offline_since'] !== null): ?><span class="dot dot-off" title="Offline"></span><?php else: ?><span class="dot dot-ok" title="Active"></span><?php endif ?>
         <a class="strong" href="<?= e(url('/agentconf/' . $a['id'])) ?>"><?= e($a['hostname']) ?></a>
+        <?php if (!isset($withSystem[(int) $a['id']])): ?><span class="badge badge-warn" title="Monit does not report a system check: no charts">no system check</span><?php endif ?>
         <?php $os = \Bmon\Web\OsInfo::parse($a['os_info']); ?>
         <div class="muted small"><?= e($os && $os['pretty'] !== '' ? $os['pretty'] . ' · ' . $a['os_release'] : trim($a['os_name'] . ' ' . $a['os_release'])) ?></div>
       </td>

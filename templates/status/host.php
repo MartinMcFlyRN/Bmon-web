@@ -25,7 +25,12 @@ $th = static fn (string $key, string $label, string $class = ''): string
       <?php endif ?>
     </h1>
   </div>
-  <?= autorefresh_control() ?>
+  <div class="head-actions">
+    <?php if (array_filter($services, static fn ($s) => (int) $s['type'] === 5)): ?>
+      <a class="btn" href="<?= e(url('/status/' . $host['id'] . '/charts')) ?>"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 15l4-5 3 3 5-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Charts</a>
+    <?php endif ?>
+    <?= autorefresh_control() ?>
+  </div>
 </div>
 
 <?php if ($offline): ?>

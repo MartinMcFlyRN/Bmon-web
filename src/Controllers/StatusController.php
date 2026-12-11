@@ -183,6 +183,22 @@ final class StatusController
         ]);
     }
 
+    /** GET /status/{id}/charts: CPU, load, memory and swap of the host over time (its system check). */
+    public function charts(int $id): string
+    {
+        $host = Db::host($id) ?? throw new HttpException(404, 'Host not found.');
+        $range = is_string($_GET['range'] ?? null) && isset(\Bmon\Web\ServerLoad::RANGES[$_GET['range']]) ? $_GET['range'] : '6h';
+        try {
+            $load = \Bmon\Web\HostLoad::series($id, $range);
+        } catch (\PDOException $e) {
+            $load = null;   // tables not there yet (migrate)
+        }
+        return View::render('status/charts', [
+            'title' => 'Charts · ' . $host['hostname'], 'nav' => 'status', 'host' => $host, 'load' => $load, 'range' => $range,
+            'hasSystem' => isset(\Bmon\Web\HostLoad::hostsWithSystem()[$id]),
+        ]);
+    }
+
     /** Default direction per column of the host's services table. */
     private const SERVICE_SORTS = [
         'type' => 'asc', 'status' => 'desc', 'service' => 'asc', 'since' => 'desc', 'checked' => 'desc',

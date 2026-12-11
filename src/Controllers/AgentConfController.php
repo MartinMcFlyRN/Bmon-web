@@ -157,6 +157,13 @@ class AgentConfController
                 return mb_stripos($text, $advFields['os']) !== false;
             }));
         }
+        // agents whose Monit does not report a system check: no charts (?nosystem=1 lists only them)
+        $withSystem = \Bmon\Web\HostLoad::hostsWithSystem();
+        $noSystemCount = count(array_filter($agents, static fn (array $a) => !isset($withSystem[(int) $a['id']])));
+        $noSystem = ($_GET['nosystem'] ?? '') === '1';
+        if ($noSystem) {
+            $agents = array_values(array_filter($agents, static fn (array $a) => !isset($withSystem[(int) $a['id']])));
+        }
         $counts = AgentChecks::counts();
         $updates = AgentUpdate::overview();
 
@@ -180,6 +187,7 @@ class AgentConfController
         return [
             'agents' => $agents, 'counts' => $counts, 'updates' => $updates, 'all' => $all, 'unmanaged' => AgentUnmanaged::all(), 'monitUpdates' => \Bmon\Web\MonitUpdates::overview(),
             'q' => $q, 'sort' => $sort, 'dir' => $dir, 'adv' => $adv, 'advFields' => $advFields,
+            'withSystem' => $withSystem, 'noSystem' => $noSystem, 'noSystemCount' => $noSystemCount,
         ];
     }
 

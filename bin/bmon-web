@@ -40,7 +40,8 @@ function usage(): never
                                            (webhook from slack.webhook_url; --dry-run prints
                                            the message instead of sending it)
       sample [--verbose]                   record the load of this server (CPU, load, memory,
-                                           disk of /) for the dashboard charts: cron, every minute
+                                           disk of /) and of the agents (their system check)
+                                           for the charts: cron, every minute
       version                              print the version
 
     Config file: \$BMON_WEB_CONFIG, /etc/bmon-web/config.php or config/config.php
@@ -167,6 +168,15 @@ try {
             if (isset($opts['verbose'])) {
                 printf("%s UTC  cpu %s%%  load %.2f  mem %.1f%%  / %.1f of %.1f GB\n", $r['ts'], $r['cpu_pct'] ?? '-', $r['load1'],
                     $r['mem_pct'], $r['disk_used'] / 1e9, $r['disk_total'] / 1e9);
+            }
+            // load of the agents (system check reported by Monit), for their charts
+            try {
+                $n = \Bmon\Web\HostLoad::sample(strtotime($r['ts'] . ' UTC'));
+                if (isset($opts['verbose'])) {
+                    echo "agents sampled: $n\n";
+                }
+            } catch (\PDOException $e) {
+                fail('agents not sampled: ' . $e->getMessage());
             }
             break;
 

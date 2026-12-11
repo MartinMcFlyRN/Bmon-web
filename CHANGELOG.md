@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.44.0 — 2026-12-11
+
+**Run `bin/bmon-web migrate` after upgrading** (tables `host_samples`, `host_samples_15m`). The cron line of `bin/bmon-web sample` (0.40.0) is needed.
+
+- **Agent charts**: Status → chart icon next to the host (or *Charts* on the host page): CPU usage, load average (1 minute, CPUs as a dashed line), memory and swap over 6 hours, 24 hours, 7 days, 30 days, from the system check reported by Monit. `bin/bmon-web sample` copies the current values of every agent with a fresh system check each minute (one INSERT … SELECT); kept per minute for 2 days and per 15 minutes for 90 days. Hosts without a system check have no icon and no charts
+- **Agent list**: *Without system check (N)* lists only the agents whose Monit does not report a system check; they are also marked *no system check*
+
 ## 0.43.0 — 2026-12-11
 
 **Run `bin/bmon-web migrate` after upgrading** (columns `agent_packages.monitrc_*`).
