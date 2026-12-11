@@ -1,4 +1,4 @@
-<?php /** @var array $agents @var array $counts @var bool $all @var int $offlineCount @var string $q @var string $sort @var string $dir @var array $updates @var bool $adv @var array $advFields @var array $unmanaged @var array $monitUpdates @var array $withSystem @var bool $noSystem @var int $noSystemCount */
+<?php /** @var array $agents @var array $counts @var bool $all @var int $offlineCount @var string $q @var string $sort @var string $dir @var array $updates @var bool $adv @var array $advFields @var array $unmanaged @var array $monitUpdates @var array $withSystem @var array $reported @var bool $noSystem @var int $noSystemCount */
 $th = static fn (string $key, string $label, string $class = ''): string
     => sort_th('/agentconf', $key, $label, $sort, $dir, $class);
 ?>
@@ -60,7 +60,7 @@ $th = static fn (string $key, string $label, string $class = ''): string
 </form>
 <table class="table">
   <thead><tr><th class="col-check"><input type="checkbox" data-bulk-all form="bulk" aria-label="Select all agents in the list" title="Select all agents in the list"></th><?= $th('agent', 'Agent') . $th('address', 'Address') . $th('monit', 'Monit') . $th('services', 'Reported services', 'num')
-    . $th('checks', 'Bmon checks', 'num') . $th('update', 'Auto-update') . $th('seen', 'Last report') ?></tr></thead>
+    . $th('checks', 'Bmon checks', 'num') . '<th class="col-icon" title="System check (bmon-system.conf): CPU, load, memory and swap charts">Charts</th>' . $th('update', 'Auto-update') . $th('seen', 'Last report') ?></tr></thead>
   <tbody>
   <?php foreach ($agents as $a):
       $c = $counts[(int) $a['id']] ?? null; ?>
@@ -71,20 +71,29 @@ $th = static fn (string $key, string $label, string $class = ''): string
       <td>
         <?php if ($a['offline_since'] !== null): ?><span class="dot dot-off" title="Offline"></span><?php else: ?><span class="dot dot-ok" title="Active"></span><?php endif ?>
         <a class="strong" href="<?= e(url('/agentconf/' . $a['id'])) ?>"><?= e($a['hostname']) ?></a>
-        <?php if (!isset($withSystem[(int) $a['id']])): ?><span class="badge badge-warn" title="Monit does not report a system check: no charts">no system check</span><?php endif ?>
         <?php $os = \Bmon\Web\OsInfo::parse($a['os_info']); ?>
         <div class="muted small"><?= e($os && $os['pretty'] !== '' ? $os['pretty'] . ' · ' . $a['os_release'] : trim($a['os_name'] . ' ' . $a['os_release'])) ?></div>
       </td>
       <td class="mono"><?= e($a['remote_addr']) ?></td>
       <td class="nowrap"><?= e($a['monit_version']) ?>
         <?php [$ml, $mc] = \Bmon\Web\MonitUpdates::badge($monitUpdates[(int) $a['id']] ?? null);
-              if ($mc !== '' && ($mc !== 'badge-ok' || \Bmon\Web\MonitBinaries::compare((string) $a['monit_version'], $monitUpdates[(int) $a['id']]['target_version']) === 0)): ?>
+              if ($mc !== '' && $mc !== 'badge-ok'): ?>
           <a class="badge <?= e($mc) ?>" href="<?= e(url('/agentconf/' . $a['id'] . '#monit')) ?>"><?= e($ml) ?></a><?php endif ?></td>
       <td class="num"><?= e($a['services_total']) ?></td>
       <td class="num">
         <?php if (isset($unmanaged[(int) $a['id']])): ?><span class="badge badge-unmanaged" title="Checks written by hand on the host">Unmanaged</span>
         <?php elseif ($c === null): ?><span class="muted">—</span>
         <?php else: ?><?= e($c['enabled']) ?><?php if ((int) $c['n'] !== (int) $c['enabled']): ?> <span class="muted small">(+<?= (int) $c['n'] - (int) $c['enabled'] ?> disabled)</span><?php endif ?><?php endif ?>
+      </td>
+      <td class="col-icon">
+        <?php if (isset($withSystem[(int) $a['id']])): ?>
+          <?php if (isset($reported[(int) $a['id']])): ?><a class="chart-icon" href="<?= e(url('/status/' . $a['id'] . '/charts')) ?>" title="System check present: open the charts" aria-label="Charts of <?= e($a['hostname']) ?>"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 15l4-5 3 3 5-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <?php else: ?><span class="chart-icon" title="System check prepared, not reported by Monit yet: deploy it"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 15l4-5 3 3 5-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><?php endif ?>
+        <?php elseif (isset($unmanaged[(int) $a['id']])): ?>
+          <span class="chart-icon chart-missing" title="No system check (bmon-system.conf): add it on the host, checks are written by hand"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 15l4-5 3 3 5-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 4l16 16" stroke="#d93a3a" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+        <?php else: ?>
+          <a class="chart-icon chart-missing" href="<?= e(url('/agentconf/' . $a['id'] . '/new?template=system')) ?>" title="No system check (bmon-system.conf): add it" aria-label="Add the system check to <?= e($a['hostname']) ?>"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 15l4-5 3 3 5-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 4l16 16" stroke="#d93a3a" stroke-width="2.6" stroke-linecap="round"/></svg></a>
+        <?php endif ?>
       </td>
       <td><?php [, $ul, $uc] = isset($unmanaged[(int) $a['id']]) ? [0, '', ''] : \Bmon\Web\Controllers\AgentConfController::updateBadge($updates[(int) $a['id']] ?? null); ?>
         <?= $uc !== '' ? '<span class="badge ' . e($uc) . '">' . e($ul) . '</span>' : '<span class="muted">—</span>' ?></td>

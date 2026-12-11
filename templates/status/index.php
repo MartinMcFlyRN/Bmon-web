@@ -58,6 +58,7 @@ $bar = static function (float|int|string|null $v): string {
   <thead>
     <tr>
       <?= $th('state', 'Status') ?>
+      <th class="col-icon" title="CPU, load, memory and swap charts (system check)">Charts</th>
       <?= $th('host', 'Host') ?>
       <?= $th('cpu', 'CPU') ?>
       <?= $th('mem', 'Memory') ?>
@@ -80,9 +81,10 @@ $bar = static function (float|int|string|null $v): string {
           <span class="status status-ok">OK</span>
         <?php endif ?>
       </td>
+      <td class="col-icon" data-label="Charts"><?php if ($h['cpu'] !== null): ?><a class="chart-icon" href="<?= e(url('/status/' . $h['id'] . '/charts')) ?>" title="Charts: CPU, load, memory, swap" aria-label="Charts of <?= e($h['hostname']) ?>"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 15l4-5 3 3 5-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a><?php else: ?><span class="muted">—</span><?php endif ?></td>
       <td>
         <a class="strong" href="<?= e(url('/status/' . $h['id'])) ?>"><?= e($h['hostname']) ?></a>
-        <?php if ($h['cpu'] !== null): ?><a class="chart-icon" href="<?= e(url('/status/' . $h['id'] . '/charts')) ?>" title="Charts: CPU, load, memory, swap" aria-label="Charts of <?= e($h['hostname']) ?>"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 15l4-5 3 3 5-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a><?php endif ?>
+        
         <?php $os = \Bmon\Web\OsInfo::parse($h['os_info']);
               $meta = implode(' · ', array_filter([
             $os !== null ? $os['pretty'] : trim($h['os_name'] . ' ' . $h['os_release']),

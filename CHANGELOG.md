@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.44.1 — 2026-12-11
+
+No migrations.
+
+- Status: the chart icon has its own **Charts** column, between Status and Host
+- Agent → Manage: new **Charts** column: chart icon (link to the charts) when the agent has the system check `bmon-system.conf` (enabled check from the "System" template; for unmanaged agents, the system check reported by Monit), crossed-out red chart when it is missing (link to Add check → System). *Without system check (N)* uses the same rule; the *no system check* badge next to the name is gone
+- Agent → Manage: the *updated to X* badge of the Monit column is no longer shown (the version says it); the badges of updates in progress or failed stay
+
 ## 0.44.0 — 2026-12-11
 
 **Run `bin/bmon-web migrate` after upgrading** (tables `host_samples`, `host_samples_15m`). The cron line of `bin/bmon-web sample` (0.40.0) is needed.

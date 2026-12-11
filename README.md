@@ -292,7 +292,7 @@ the first samples arrive, the dashboard shows the cron line to add.
 
 ## Agent charts
 
-Status → the chart icon next to a host (or *Charts* on the host page) shows
+Status → the *Charts* column (or *Charts* on the host page) shows
 CPU usage, load average (1 minute, with its CPUs as a dashed line), memory and
 swap used of the agent over 6 hours, 24 hours, 7 days or 30 days. The values
 come from the **system check** that its Monit reports (template "System"):
@@ -307,8 +307,12 @@ Measured with 400 agents: about 10 ms per minute, 0.2 s every 15 minutes for
 the averages and the clean-up, about 100 MB for the 2 days of minutes and
 250 MB for the 90 days of averages. Deleting an offline host deletes its samples.
 
-Agent → **Without system check (N)** lists the agents whose Monit does not
-report a system check (also marked *no system check* in the list).
+Agent → Manage has a *Charts* column: the chart icon when the agent has the
+system check (`bmon-system.conf`: a check from the "System" template, enabled,
+for the agents managed in Bmon; the system check reported by Monit for the
+unmanaged ones), linking to the charts; a crossed-out red chart when it is
+missing, linking to Add check → System. **Without system check (N)** lists
+only those.
 
 ## AgentConf
 

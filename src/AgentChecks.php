@@ -80,6 +80,13 @@ final class AgentChecks
         return $out;
     }
 
+    /** Hosts with an enabled check created from a template (e.g. "system"). @return array<int,true> */
+    public static function hostsWithTemplate(string $template): array
+    {
+        $ids = Db::all('SELECT DISTINCT host_id FROM agent_checks WHERE template = ? AND enabled = 1', [$template]);
+        return array_fill_keys(array_map('intval', array_column($ids, 'host_id')), true);
+    }
+
     public static function create(int $hostId, string $name, string $template, string $config, bool $enabled, string $by): int
     {
         $now = now_utc();

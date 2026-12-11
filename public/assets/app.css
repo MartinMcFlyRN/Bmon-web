@@ -670,3 +670,7 @@ button.seg:last-child { border-right: 0; }
 .chart-icon:hover, .chart-icon:focus-visible { color: var(--accent-dark); border-color: var(--border); background: #f3f6f4; }
 .head-actions .btn svg { vertical-align: -2px; }
 .btn.btn-active { background: var(--topbar); color: #fff; border-color: var(--topbar); }
+
+.col-icon { width: 1%; text-align: center; white-space: nowrap; }
+.col-icon .chart-icon { margin-left: 0; color: var(--accent); }
+.chart-icon.chart-missing { color: var(--muted); }
